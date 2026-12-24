@@ -10,7 +10,7 @@ Org Mobile is an Android client for the Emacs Org Mobile protocol. The repositor
 
 ## Build, Run, and Check
 
-Install Android SDK Platform 37. Gradle requests JDK 25 for its daemon. Keep the local SDK path in the ignored `local.properties` file. Run the Gradle wrapper from the repository root.
+Install Android SDK Platform 37.1. Gradle requests JDK 25 for its daemon. Keep the local SDK path in the ignored `local.properties` file. Run the Gradle wrapper from the repository root.
 
 | Command | Purpose |
 | --- | --- |
