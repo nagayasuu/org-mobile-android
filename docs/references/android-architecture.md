@@ -22,6 +22,10 @@ Following [Android's offline-first guidance](https://developer.android.com/topic
 | Drafts, pending changes, and upload history | Room | When the user saves input or an upload changes state. |
 | Selected sync destination and index path | DataStore | When settings change. |
 
+### Single source of truth
+
+Emacs owns the original files. For each destination, the last committed snapshot supplies both the listing and the bytes Android displays. A response from staging becomes visible only after local publication succeeds. Keep a draft or pending edit in its own record and overlay it for display so a refresh cannot erase it. Derive upload counts from persisted records. The ViewModel owns transient screen state such as refresh progress.
+
 ### Refreshing the file list
 
 1. Show the previous snapshot immediately. On first use, tell the user if no snapshot is available yet.
@@ -43,6 +47,18 @@ Save the capture locally first and update the pending upload count. Before uploa
 
 [Retry tests in Emacs](org-mobile.md#conflicts-and-retries) showed that resending a capture can create duplicates and sending the same completion twice can advance a repeating task's schedule twice. When the outcome is unknown, follow the [storage and retry guidance](org-mobile.md#recommended-storage-and-retry-behavior). Compare the contents before the write, the intended result, and a fresh download. If the outcome is still unclear, keep the history and ask the user to review it.
 
+### Retry decisions
+
+Apply the [storage and retry rules](org-mobile.md#recommended-storage-and-retry-behavior) before scheduling work. Check for an unresolved earlier write first, even if the latest read returns an empty file.
+
+| Observation | Next action |
+| --- | --- |
+| A read fails temporarily or connectivity drops before any write | Keep the snapshot and unsent changes. Retry transient failures with bounded backoff and recheck the destination before writing. |
+| Authentication fails, folder access expires, or the format is unsupported | Stop and preserve local data. Resume only after credentials, permissions or format issues are resolved. |
+| A conditional WebDAV write returns HTTP 412 | Keep the changes unsent. Discard the stale payload, read the latest file and revalidate before rebuilding it. |
+| A write may have succeeded, including interruption during a write | Record **Outcome unknown** and reconcile as described above. Never replay the append automatically. |
+| The user cancels | Propagate cancellation and stop scheduling retries. Preserve the record according to whether the write started and whether its outcome is known. |
+
 ## 2. Repository pattern
 
 Following [Android's data layer guidance](https://developer.android.com/topic/architecture/data-layer), use repositories as the UI's entry points to application data. Start with `OrgRepository` for browsing files. Split responsibilities as you add capture and upload support.
@@ -57,6 +73,17 @@ Following [Android's data layer guidance](https://developer.android.com/topic/ar
 Expose changing data such as the file list through `Flow`. Use `suspend` functions for one-time operations such as refreshing or saving. ViewModels call repositories, leaving file and database access to the data layer.
 
 Account for the [write requirements of each storage option](org-mobile.md#recommended-storage-options). For example, distinguish a read-only folder from a folder the app failed to read. Treating a failed read as an empty file could overwrite existing captures.
+
+### Coroutine ownership and main safety
+
+Follow [Android’s coroutine guidance](https://developer.android.com/kotlin/coroutines/coroutines-best-practices). Make repository operations safe to call from the main thread. The component performing blocking I/O switches to an injected I/O dispatcher. The shell moves expensive parsing off the main thread and passes ordinary values to the core. A suspend function alone does not move work to another thread.
+
+| Operation | Owner and lifetime |
+| --- | --- |
+| Observe screen state | Collect while the screen is active. Reopening it only resumes observation. |
+| Search or cancellable manual refresh | The ViewModel starts work in `viewModelScope`. Clearing it cancels the work. Keep unpublished files separate from the committed snapshot. |
+| Save a capture that must survive navigation | The repository completes the local write in an injected scope that outlives the screen. Report success only after commit. An in-memory scope cannot survive process death. |
+| Sync that must resume after process death | Persist pending work first. If background scheduling is needed, a WorkManager worker can resume from storage. Manual and scheduled requests share one coordinator per destination and the same retry decisions. |
 
 ### Command-query separation (CQS)
 
@@ -129,7 +156,9 @@ On restart, the shell reads the saved upload state. The core decides how to inte
 fun recoverUploadState(state: UploadState): UploadState =
     when (state) {
         UploadState.Uploading -> UploadState.OutcomeUnknown
-        else -> state
+        UploadState.Unsent,
+        UploadState.WrittenToStaging,
+        UploadState.OutcomeUnknown -> state
     }
 ```
 
@@ -139,15 +168,23 @@ The shell persists the recovered state before scheduling uploads. It excludes re
 
 Keep code that changes for the same reason together. For example, the rules for a valid capture title, body, and final newline all belong to the [outgoing record format](org-mobile.md#recommended-rules-for-building-outgoing-records). Keep them in `org/CaptureRecord.kt` behind a single `createCaptureRecord()` function. Private helpers can validate and format the input without requiring each caller to know the order of those steps. Upload retry decisions belong in `sync/` because they depend on transfer history.
 
-Use these dependency directions within the single `:app` module.
+### Package dependencies
 
-| Package | Dependencies and boundaries |
-| --- | --- |
-| `org/` | Parse and format Org data using Kotlin values. Keep storage, sync policy, and UI types out of the format rules. |
-| `sync/` | Use Org models and immutable metadata to make decisions. Receive values from callers without importing repositories or Android APIs. |
-| `data/` | Call `org/` and `sync/` functions. Keep Room, SAF, and WebDAV details behind storage interfaces and avoid dependencies on `ui/`. |
-| `ui/` | Let ViewModels call public repository APIs. Pass screen state and callbacks to composables. Keep DAOs and transport clients out of screens. |
-| `di/` | Select concrete implementations and wire dependencies. Keep business rules in the components being assembled. |
+Rows identify the caller and columns identify the dependency. These rules cover application classes in the root package and its subpackages. A dash means the same group, where the package cycle rule still applies. Create subpackages as responsibilities emerge.
+
+| Caller | org | sync | data | ui | di | Root |
+| --- | --- | --- | --- | --- | --- | --- |
+| org | — | No | No | No | No | No |
+| sync | Models | — | No | No | No | No |
+| data | Yes | Yes | — | No | No | No |
+| ui | Models | Models | Repository API | — | No | No |
+| di | Yes | Yes | Yes | Wiring | — | No |
+| Root | No | No | No | Yes | Yes | — |
+
+- Keep format rules in `org/` and decisions about transfers in `sync/`. Neither calls Android APIs, reads files, uses the network, reads a clock or generates IDs. The shell supplies timestamps and IDs.
+- In `data/`, repositories own operations and hide storage and network implementations. A ViewModel may display immutable Org or sync values and invoke a repository command. It leaves planning and conflict decisions to the repository and core.
+- The UI can launch a folder picker and pass the selection to the data layer. Keep persisted permission management, ContentResolver file operations, DAOs and WebDAV clients behind repositories.
+- Root entry points such as MainActivity connect screens to dependencies assembled in `di/`. Wiring may construct ViewModel factories. Keep screen logic in `ui/` and inject dependencies so screens never need to look up the container.
 
 For example, changing how WebDAV handles conditional writes should affect the WebDAV implementation and its tests. The staging interface must still tell the caller when a write cannot proceed safely. This lets the repository defer an upload without interpreting HTTP headers, and the same repository can use a fake in tests.
 
@@ -218,6 +255,10 @@ Use a [ViewModel](https://developer.android.com/topic/libraries/architecture/vie
 
 At the screen's entry point, use [collectAsStateWithLifecycle()](https://developer.android.com/develop/ui/compose/state) to collect state according to the screen's lifecycle. The ViewModel retains state across screen rotations. If the app process ends, restore drafts and upload history from local storage on the next launch.
 
+### State restoration
+
+Follow [Compose state saving guidance](https://developer.android.com/develop/ui/compose/state-saving). Keep small UI details such as scroll position in `rememberSaveable`. Use `SavedStateHandle` for a selected file identifier or search query needed to reconstruct a screen after system recreation. Resolve the identifier against the current destination and snapshot. If it disappeared, return to the list. Load file bodies, saved drafts and upload history from persistent storage even on a fresh launch.
+
 ## 5. Dependency injection (DI)
 
 Start with [manual dependency injection](https://developer.android.com/training/dependency-injection/manual). Within the single `:app` module, put the data layer in `data/`, screens in `ui/`, and dependency wiring in `di/`. Keep Org parsing and record generation in `org/` and write them in pure Kotlin without Android API dependencies.
@@ -234,7 +275,19 @@ The test imports the debug app classes from the same build artifact as `MainActi
 
 For example, the root package uses `ui.theme`. If the theme also references `MainActivity`, the test reports a cycle. Pass the theme the values it needs to remove the dependency on the activity. Longer paths such as `data → sync → org → data` also fail.
 
-Run `./gradlew :app:testDebugUnitTest` locally or inspect the same task in pull request CI. The failure lists the cycle and the class dependencies behind it. References within one package and one-way violations of the [package boundaries](#high-cohesion-and-loose-coupling) remain review concerns.
+Run `./gradlew :app:testDebugUnitTest` locally or inspect the same task in pull request CI. The failure lists the cycle and the class dependencies behind it. References within one package and one-way violations of the [package boundaries](#package-dependencies) remain review concerns today.
+
+### Planned checks
+
+Add each check alongside the first production code it covers. Verify the import includes a representative class from the target package, demonstrate failure with a temporary violation, then remove the violation and rerun the test. Keep test fixtures out of the production graph.
+
+| When introduced | Candidate ArchUnit check |
+| --- | --- |
+| Parser and planner | Enforce core package directions and reject direct Android, storage, networking, clock and UUID generation calls. |
+| Repository and data sources | Reject dependencies from data to UI and from core to data. |
+| ViewModel and screens | Reject direct dependencies on DAO and transport implementations. Check public getters for exposed mutable state flows. |
+
+Bytecode checks cannot establish purity or detect all indirect writes. Review the meaning of commands and queries, and [test observable effects](android-testing.md#coroutines-and-flows).
 
 ## Arrange-Act-Assert (AAA)
 
@@ -293,12 +346,4 @@ Use the HTML report to find untested decisions in changed code. For example, if 
 
 ## What to test first
 
-Follow the [recommended test sequence](org-mobile.md#recommended-test-sequence). Start with browsing, then test captures.
-
-| Test | Scenario | Expected result |
-| --- | --- | --- |
-| JUnit 4 · Repository | The second download fails during a two-file refresh. | Both the file list and the file contents remain as they were before the refresh. |
-| JUnit 4 · ViewModel | A refresh fails while a saved list is available. | The UI state retains the list and the error, and `isRefreshing` returns to `false`. |
-| AndroidJUnit4 · Compose | After a successful download, reopen the app offline. | The user can open and read files from the saved list. |
-| JUnit 4 · Uploads | The fake appends a capture but sends no response. Another sync begins. | The upload history retains the **Outcome unknown** record, and the app does not resend the capture. |
-| AndroidJUnit4 · Persistence | Save a draft and restart the app. | The user can reopen the draft associated with its original sync destination. |
+Start with [offline browsing and refresh failures](android-testing.md#reading), then cover captures and edits in the [protocol test sequence](org-mobile.md#recommended-test-sequence).
