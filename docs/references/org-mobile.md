@@ -290,6 +290,17 @@ Even with forced changes, missing IDs and undefined TODO states caused errors. E
 
 ## 7. Android client compatibility requirements
 
+### Release compatibility contract
+
+Compare each update with behavior supported by the previous release. The proposed features below enter this contract when shipped. Treat these changes as breaking under the [app versioning rules](../../AGENTS.md#app-versioning).
+
+- **Emacs interoperability** — Dropping support for a staging format or producing records in `mobileorg.org` that previously supported Emacs setups cannot import.
+- **Sync behavior** — Removing a supported sync method, requiring users to recreate their settings, or making an existing action upload data that previously stayed local.
+- **Local data** — Requiring manual migration to keep drafts or pending edits. An automatic migration that preserves data, destinations, and upload states is compatible.
+- **Android support** — Raising `minSdk` and excluding previously supported devices.
+
+Every update must preserve unsent work and records with an unknown upload outcome. If migration fails, retain the original data for recovery and pause uploads. Never automatically resend a record whose outcome is unknown.
+
 ### Acceptance criteria by feature
 
 The middle column summarizes the expectations in [Org Mobile](https://orgmode.org/manual/Org-Mobile.html) and [Pushing to the mobile application](https://orgmode.org/manual/Pushing-to-the-mobile-application.html). The last column proposes acceptance criteria for this project's first release based on the tests. These criteria are specific to this project.
