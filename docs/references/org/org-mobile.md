@@ -1,4 +1,4 @@
-# Org Mobile protocol and Android client requirements
+# Org Mobile protocol
 
 **Emacs owns the original Org files. Android reads staged copies offline and appends captures and change requests to `mobileorg.org`.** A successful upload confirms that the records reached the staging area. Only a later pull in Emacs can apply the changes.
 
@@ -7,7 +7,7 @@ The [Org Mobile chapter of The Org Manual](https://orgmode.org/manual/Org-Mobile
 - **Manual** — Behavior described in the official manual. References for general Org syntax appear alongside the relevant rules.
 - **Public settings** — Help for variables and commands in GNU Emacs 31.1 with Org 9.8.7 (`C-h v` and `C-h f`). Defaults were checked in that environment.
 - **Observed** — Results from running public commands with independently created test data. See the [verification procedures and edge cases](org-mobile-verification.md). No source code from existing implementations was reused.
-- **Recommendation** — Design choices proposed for this Android client. [Section 7](#7-android-client-compatibility-requirements) summarizes the proposed scope.
+- **Recommendation** — Design choices proposed for this Android client. The [Android client specification](../../product-specs/android-client.md) summarizes the proposed scope.
 
 ## 1. Purpose and operation
 
@@ -259,7 +259,7 @@ The following tests used Org 9.8.7. Matching a source `ID` to an agenda `ORIGINA
 - Take the old value from the source copy available when editing began. For consecutive edits to the same field, use the preceding result as the next old value. If the result is unpredictable, hold later edits until the next download.
 - Take old tags from the original heading. Adding [inherited tags](https://orgmode.org/manual/Tag-Inheritance.html), separating tags with spaces, or reordering `:work:urgent:` to `:urgent:work:` each caused a conflict.
 - Account for the effect of `F()` on tags. Sending a tag edit with the pre-flag tag list after a flag caused a conflict. Sending the tag edit before the flag allowed both to succeed. When the same ID received two flags, only the last note survived.
-- Protect both capture titles and bodies against unintended events. Emacs interpreted a nested `** F() [[id:test-01][Review the spec]]` and a lowercase `** f()` followed by a link as flags. See section 7.
+- Protect both capture titles and bodies against unintended events. Emacs interpreted a nested `** F() [[id:test-01][Review the spec]]` and a lowercase `** f()` followed by a link as flags. See the [outgoing record rules](../../guidelines/architecture.md#recommended-rules-for-building-outgoing-records).
 
 ### Conflicts and retries
 
@@ -288,72 +288,7 @@ The default value of `org-mobile-force-mobile-change` is `nil`. The tests below 
 
 Even with forced changes, missing IDs and undefined TODO states caused errors. Emacs added `#+LAST_MOBILE_CHANGE:` to the original even when a conflict prevented the TODO edit. Neither an updated timestamp nor an empty staged file proves that an individual edit succeeded.
 
-## 7. Android client compatibility requirements
+## 7. Encryption
 
-### Release compatibility contract
-
-Compare each update with behavior supported by the previous release. The proposed features below enter this contract when shipped. Treat these changes as breaking under the [app versioning rules](../../AGENTS.md#app-versioning).
-
-- **Emacs interoperability** — Dropping support for a staging format or producing records in `mobileorg.org` that previously supported Emacs setups cannot import.
-- **Sync behavior** — Removing a supported sync method, requiring users to recreate their settings, or making an existing action upload data that previously stayed local.
-- **Local data** — Requiring manual migration to keep drafts or pending edits. An automatic migration that preserves data, destinations, and upload states is compatible.
-- **Android support** — Raising `minSdk` and excluding previously supported devices.
-
-Every update must preserve unsent work and records with an unknown upload outcome. If migration fails, retain the original data for recovery and pause uploads. Never automatically resend a record whose outcome is unknown.
-
-### Acceptance criteria by feature
-
-The middle column summarizes the expectations in [Org Mobile](https://orgmode.org/manual/Org-Mobile.html) and [Pushing to the mobile application](https://orgmode.org/manual/Pushing-to-the-mobile-application.html). The last column proposes acceptance criteria for this project's first release based on the tests. These criteria are specific to this project.
-
-| Feature | Manual requirements and expectations | Proposed acceptance criteria for the first release |
-| --- | --- | --- |
-| Download | Read the index first and use checksums to fetch changes. | Support a configurable index path. Preserve relative paths, distinguishing identical filenames in separate directories, Japanese characters, and spaces. Handle missing checksum data and mixed digest lengths without losing data. |
-| Offline reading | Show source copies and generated agendas. | Preserve view order and hierarchy, and separate display annotations from content. Distinguish repeated views of a single ID from duplicate source IDs. Support setups without agendas. |
-| Capture | Append level-one entries to `mobileorg.org`. | Preserve existing contents and supply a missing final newline when necessary. Handle empty, LF-only, and populated files. Keep a local record through transfer failures. |
-| TODO and tag edits | File-specific settings are encouraged. Clients must understand the state sets and exclusive groups from global settings. | Handle multiple sequences, sequences without separators, and mutually exclusive tags. Validate choices against the target file and retain the original field value. |
-| Flags and edits | Reference an existing entry and record a request. | Allow changes only when the target ID occurs exactly once across all downloaded source copies. Explain why entries with missing, duplicate, unresolved, or OLP-only references and headings on the first line are read-only. The client cannot detect duplicates outside the snapshot or determine whether Emacs can resolve an ID. |
-| Encryption | When enabled, Emacs and the app must use the same password. | Start with plaintext UTF-8. Block appends when encountering unsupported encryption or unknown formats. |
-
-### Recommended rules for building outgoing records
-
-1. **Check the destination.** Identify a sync destination by the staging root, account, and index path. Recheck the index before uploading. Stop if the destination changed, names collide, a read failed, or the format is unsupported. Before sending flags or edits, run the incremental download in section 5. Hold the change for review if the ID is no longer unique, the target disappeared, or the field being edited changed.
-2. **Build each record.** Start a capture with one star, one ASCII space, and a nonempty single-line title. Optional body text begins on the next line. A flag consists of `* F() [[id:test-01][Review the spec]]` and an optional note. Emit one edit per field using the format in section 3. Use `Item` as the link description if the title contains a line break or square bracket. For the first release, require the entire outgoing ID to match `[A-Za-z0-9._-]+` and preserve case. This restriction applies only to the client. Org IDs can have a broader syntax.
-3. **Validate input.** Reject CR and LF in titles and other single-line fields. Return a capture to drafts if its title starts with `F(` or `f(` after leading whitespace is removed. Also hold a capture or flag if a line in the body or note starts with one or more stars followed by whitespace. Normalize new body text to LF and end each record with LF. Preserve any existing `FLAGGED` tag during ordinary tag edits.
-4. **Append safely.** Read the latest `mobileorg.org` and preserve its existing bytes. Accept zero-byte files, whitespace-only files, and recognized UTF-8 records. If the existing contents are nonempty and lack a trailing LF, insert one LF at the boundary. Append new UTF-8 records in order without a BOM. Defer the upload on a UTF-8 decoding error, an unknown record, or an edit missing its old value, new value, or end heading.
-
-### Recommended storage and retry behavior
-
-- Persist the last successful download and locally created changes separately. For each change, store the destination, a unique local identifier, target, old value, new value, and upload state. Overlay pending changes when displaying the snapshot. Keep drafts through failed downloads and process restarts.
-- Persist **Uploading** before starting a write. A failure before the write starts leaves the record **Unsent**. Mark a confirmed write **Written to staging**. Use **Outcome unknown** if the response is lost or the process restarts while a record is still marked **Uploading**. Import conflicts remain possible even when the staged file is empty. Neither the manual nor the tests established a per-record acknowledgment of successful application.
-- Keep the first old value when correcting a simple unsent edit to the same field. Show a comparison if a later download changes the target value. Preserve the sequence of operations when order matters, such as completing a repeating task that advances its schedule.
-- If connectivity fails after a write, compare the saved contents from before the write, the intended result, and a fresh download. Emacs may already have imported the records. If the outcome is unclear, retain the history for review and disable automatic retries.
-- Serialize uploads and downloads per destination. [WorkManager unique work](https://developer.android.com/develop/background-work/background-tasks/persistent/how-to/manage-work) is an option for background jobs. Coordinating writes with other devices and Emacs requires additional measures.
-- Validate each complete record on the device before uploading. Emacs can process incomplete edits if it reads a file during an append. Based on the [additional tests](org-mobile-verification.md#additional-cases), defer body edits, date and time edits, and priority removal in the first release. Offer a flag with a review note when appropriate.
-
-### Recommended storage options
-
-| Transport | Implementation guidance |
-| --- | --- |
-| Synced folder | Use `ACTION_OPEN_DOCUMENT_TREE` from the [Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files) and retain the granted permissions with `takePersistableUriPermission`. Use read-only mode without write permission. Ask the user to select the folder again if access expires. A separate mechanism must transfer files between the device and desktop. |
-| WebDAV over HTTPS | Issue a GET for each path. For an existing capture file, send a PUT with `If-Match` using the strong ETag returned with the latest contents. Avoid overwriting if the ETag is weak or missing, or the server lacks conditional updates. For creation, use `If-None-Match: *` only after confirming the target is absent. See [HTTP conditional requests](https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1). |
-
-On HTTP 412, keep local changes unsent and discard only the combined payload built from the stale file. Rebuild it from the latest contents on retry. Never interpret an authentication failure, permission error, or interrupted download as an empty file. If an earlier PUT has an unknown outcome, follow the [retry guidance](#recommended-storage-and-retry-behavior) first.
-
-[ContentResolver write modes](https://developer.android.com/reference/android/content/ContentResolver#openOutputStream(android.net.Uri,%20java.lang.String)) vary by provider. Use read-only mode if append or replacement behavior cannot be verified. In the [concurrent write simulation](org-mobile-verification.md#simulating-concurrent-writes), unconditional replacement based on a stale copy lost or duplicated captures. Even conditional PUT cannot prevent every race between Emacs reading and clearing the file. For initial deployments, avoid overlapping device uploads, Emacs pushes and pulls, and uploads from other devices. Allow external sync to finish between operations.
-
-### Input handling and encryption
-
-- **Recommendation** — Restrict staged paths to the selected root. Reject absolute paths, parent directory traversal, and references to external hosts. Do not automatically fetch links in body text or execute [shell or elisp links](https://orgmode.org/manual/External-Links.html).
 - **Manual** — Encryption requires OpenSSL on the Emacs side and the same password on both sides. Filenames remain visible. The body of the [staging area instructions](https://orgmode.org/manual/Setting-up-the-staging-area.html) says to set the password in `org-mobile-use-encryption`, while the footnote refers to `org-mobile-encryption-password`.
 - **Public settings and observations** — The [variable reference](https://orgmode.org/worg/doc.html) identifies `org-mobile-use-encryption` as the switch and `org-mobile-encryption-password` as the AES-256 password. With the switch set to `t` and a test password configured, push encrypted the index and `mobileorg.org` as well as the other Org files. `checksums.dat` remained plaintext. Android encryption compatibility remains untested.
-
-### Recommended test sequence
-
-| Stage | Checks |
-| --- | --- |
-| 1. Reading | Parse the index, multiple TODO sequences, paths containing spaces and Japanese characters, and mixed checksum formats. Navigate from an agenda entry with a unique ID to its staged source copy. Open the previous snapshot offline. |
-| 2. Capture | Retain drafts through restarts. Preserve existing staged records. Verify each capture appears exactly once in the inbox after pull. Avoid duplicate uploads after connection loss. |
-| 3. Flags and edits | Round-trip an ID-based flag and TODO edit. Test stale old values, missing IDs, duplicate IDs, and the same item in multiple views. Then check tags, priorities, and heading edits. |
-| 4. Broader compatibility | Test multiple Org versions, outline paths, body and date edits, encryption, and conflicts between devices separately. |
-
-Use JUnit 4 for pure Kotlin tests of parsing and record generation. Use AndroidJUnit4 for folder selection, permissions, and display after restart. The empirical results here cover local file exchange with Emacs. Android devices, sync providers, and WebDAV servers have yet to be tested.
