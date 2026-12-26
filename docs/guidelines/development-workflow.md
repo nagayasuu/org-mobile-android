@@ -2,22 +2,29 @@
 
 ## Before editing
 
-Identify the behavior the task changes. For Org Mobile features, select the relevant [acceptance criteria](../product-specs/android-client.md#acceptance-criteria-by-feature) and check the [protocol](../references/org/org-mobile.md) and [Emacs examples](../references/org/org-mobile-verification.md) for edge cases.
-
-Review callers, dependencies and the [package dependency table](architecture.md#package-dependencies). Choose the [test environment](testing.md#where-to-test) that can observe the result.
+1. Identify the behavior to change and the behavior to preserve.
+2. For Org Mobile features, select the [acceptance criteria](../product-specs/android-client.md#acceptance-criteria-by-feature). Check the [protocol](../references/org/org-mobile.md) and [Emacs examples](../references/org/org-mobile-verification.md) for edge cases.
+3. Review callers, dependencies, and the [package dependency table](architecture.md#package-dependencies).
+4. Choose a [test environment](testing.md#where-to-test) where you can observe the result.
 
 ## Implement and verify
 
-1. For features and fixes, follow the [TDD cycle](testing.md#test-driven-development). Before refactoring existing behavior, cover gaps with passing tests.
-2. For persistence and sync, exercise [interruption and recovery](testing.md#compatibility-and-recovery-scenarios). Check what survives a restart and whether retrying could duplicate a write.
-3. Run the [required checks](../../AGENTS.md#static-analysis) using the [Gradle commands](../../AGENTS.md#build-run-and-check). Resolve findings and report any checks that could not run and why.
-4. Review the diff against the acceptance criteria. Apply the [versioning and changelog rules](../../AGENTS.md#app-versioning) for user-visible changes.
+Apply every row that matches the change.
+
+| Change | Before implementation | Verification |
+| --- | --- | --- |
+| Feature or bug fix | Write a test and confirm it fails for the expected reason. | Complete the [TDD cycle](testing.md#test-driven-development). |
+| Refactoring | Cover any untested behavior that must stay the same. Confirm the tests pass. | Keep tests passing. Run `./gradlew :app:detekt` and resolve findings before finishing each refactoring. |
+| Persistence or sync | Identify where each operation can be interrupted. | [Interrupt the operation](testing.md#compatibility-and-recovery-scenarios). Verify recovery after restart and check for duplicate writes on retry. |
+
+Before completing implementation, run the [required checks](../../AGENTS.md#required-checks) with the [Gradle commands](../../AGENTS.md#build-run-and-check). Resolve findings and report which checks could not run and why.
+
+Review the diff against the acceptance criteria. For user-visible changes, apply the [versioning and changelog rules](../../AGENTS.md#app-versioning).
 
 ## Commits and pull requests
 
-Use short, imperative commit subjects. Recent merged commits include a PR number, as in `Initialize Android project (#1)`.
+Use short, imperative commit subjects such as `Initialize Android project`. Recent merges on `main` include the PR number, as in `Initialize Android project (#1)`.
 
 The repository has no PR template. A useful PR description explains what changed and why, links related issues, and lists the checks you ran. Include screenshots for visible UI changes.
 
-After a pull request is merged, delete its working branch from the remote and
-the local repository.
+After the PR merges, delete its working branch locally and remotely.

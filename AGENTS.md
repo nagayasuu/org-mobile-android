@@ -4,14 +4,13 @@
 
 Org Mobile is an Android client for the Emacs Org Mobile protocol. The repository has one Gradle module, `:app`.
 
-- Start in `app/src/main/java/com/nagayasuu/orgmobile/MainActivity.kt` for the Compose UI. The adjacent `ui/theme/` package defines the Material 3 theme, colors, and typography.
+- The Compose UI starts in `app/src/main/java/com/nagayasuu/orgmobile/MainActivity.kt`. The adjacent `ui/theme/` package defines the Material 3 theme, colors, and typography.
 - Keep strings, drawables, and launcher icons in `app/src/main/res/`. Declare Android components in `app/src/main/AndroidManifest.xml`.
-- Manage dependency versions in `gradle/libs.versions.toml` and reference their aliases in `app/build.gradle.kts`.
-- Check the [package dependency table](docs/guidelines/architecture.md#package-dependencies) before placing code or adding dependencies. Keep UI access to application data behind repository APIs.
+- Define dependency versions in `gradle/libs.versions.toml`. Use the aliases in `app/build.gradle.kts`.
 
 ## Build, Run, and Check
 
-Install Android SDK Platform 37.1. Gradle requests JDK 25 for its daemon. Keep the local SDK path in the ignored `local.properties` file. Run the Gradle wrapper from the repository root.
+Install Android SDK Platform 37.1. The Gradle daemon requests JDK 25. Set the SDK path in the ignored `local.properties` file. Run the wrapper from the repository root.
 
 | Command | Purpose |
 | --- | --- |
@@ -24,41 +23,69 @@ Install Android SDK Platform 37.1. Gradle requests JDK 25 for its daemon. Keep t
 | `./gradlew :app:detektDebug :app:detektDebugUnitTest :app:detektDebugAndroidTest` | Run rules that require type resolution on the debug app, JVM tests, and instrumented tests. |
 | `./gradlew :app:lintDebug` | Run Android Lint and review findings in `app/build/reports/lint-results-debug.html`. |
 
-Add the Android SDK's `platform-tools` directory to your `PATH` before using `adb`. After installation, launch the app with `adb shell am start -n com.nagayasuu.orgmobile/.MainActivity`.
+Add the SDK's `platform-tools` directory to `PATH` before using `adb`. Launch the installed app with `adb shell am start -n com.nagayasuu.orgmobile/.MainActivity`.
+
+### Required checks
+
+Before completing implementation, run both detekt commands above, Android Lint, and all relevant tests. Resolve findings. List any checks you could not run and explain why.
 
 ## Static Analysis
 
-- Fix the cause of each finding. Preserve behavior and keep related logic together when reducing complexity. Do not split functions solely to meet a line limit.
-- Do not disable rules, raise thresholds, or add baseline entries solely to pass checks. When a suppression is justified, use the narrowest scope and explain why in a nearby comment. Never suppress `GlobalCoroutineUsage` or `SuspendFunSwallowedCancellation`.
-- Before completing implementation, run both detekt commands above, Android Lint, and all relevant tests. Report any checks that could not run and why.
+- Fix the cause of each finding. Preserve behavior and keep related logic together. Do not split functions solely to meet a line limit.
+- Do not disable rules, raise thresholds, or add baseline entries solely to pass checks.
+- Limit justified suppressions to the narrowest scope. Explain each in a nearby comment. Never suppress `GlobalCoroutineUsage` or `SuspendFunSwallowedCancellation`.
 
 ## Coding Style and Naming
 
-Follow official Kotlin style (`gradle.properties`). Use four-space indentation, PascalCase for classes and UI composables, and camelCase for other functions and variables. Accept `modifier: Modifier = Modifier` in reusable UI composables. Wrap previews in `OrgMobileTheme`. Use lowercase resource filenames with underscores, such as `ic_launcher_foreground.xml`.
+Follow official Kotlin style (`gradle.properties`) and indent with four spaces.
+
+| Element | Convention | Example |
+| --- | --- | --- |
+| Classes and UI composables | PascalCase | `MainActivity`, `Greeting` |
+| Other functions and variables | camelCase | `onCreate`, `innerPadding` |
+| Resource filenames | Lowercase with underscores | `ic_launcher_foreground.xml` |
+
+Reusable UI composables must accept `modifier: Modifier = Modifier`. Wrap previews in `OrgMobileTheme`.
 
 ## Development Workflow
 
-Follow the [development workflow](docs/guidelines/development-workflow.md) from task review through verification and PR cleanup.
+Follow the [development workflow](docs/guidelines/development-workflow.md) through PR cleanup.
 
-- Derive expected behavior from the [Android acceptance criteria](docs/product-specs/android-client.md#acceptance-criteria-by-feature). Check the [Org Mobile protocol](docs/references/org/org-mobile.md) and [Emacs verification procedures](docs/references/org/org-mobile-verification.md) for interoperability questions.
-- Follow the [architecture guidelines](docs/guidelines/architecture.md). Separate commands from queries, keep decisions pure and isolate I/O in repositories. Define coroutine ownership and propagate cancellation.
-- Use [TDD](docs/guidelines/testing.md#test-driven-development) for features and fixes. Verify the expected failure before implementing. Run `./gradlew :app:detekt` and resolve findings before finishing each refactoring.
-- Follow the [testing strategy](docs/guidelines/testing.md) for test placement, AAA, virtual time and coverage. For persistence and sync, verify interruption, recovery after restart and duplicate-write prevention.
+- Use the [Android acceptance criteria](docs/product-specs/android-client.md#acceptance-criteria-by-feature) to define expected behavior. For interoperability, check the [protocol](docs/references/org/org-mobile.md) and [Emacs verification procedures](docs/references/org/org-mobile-verification.md).
+- Use [TDD](docs/guidelines/testing.md#test-driven-development) for features and fixes. Confirm the expected failure first. Keep tests passing during refactoring. Run `./gradlew :app:detekt` and resolve findings before finishing each refactoring.
+- Follow the [testing strategy](docs/guidelines/testing.md) for test placement, Arrange-Act-Assert, virtual time, and coverage. For persistence and sync, test interruption, recovery after restart, and duplicate-write prevention.
+- Finish with the [required checks](#required-checks).
 
-## Architecture Fitness Functions
+## Architecture
 
-- Keep production packages free of direct and indirect dependency cycles, including cycles through the application root package.
-- Run `./gradlew :app:testDebugUnitTest` to check the rule locally. Pull request CI runs the same task.
-- Keep test fixtures outside the analysis and verify that the test imports production classes. When package boundaries change, resolve cycles by moving shared responsibilities or extracting a contract.
-- When introducing a package, review the [planned checks](docs/guidelines/architecture.md#planned-checks). Add applicable checks with the first production classes they cover. Update the dependency table and tests together when a boundary changes.
+Follow the [architecture guidelines](docs/guidelines/architecture.md). Check the [package dependency table](docs/guidelines/architecture.md#package-dependencies) before placing code or adding dependencies.
+
+- Access application data from the UI only through repository APIs.
+- Separate commands from queries. Keep decisions pure. Isolate storage and network I/O behind repositories.
+- Define coroutine ownership and propagate cancellation.
+
+### Architecture Fitness Functions
+
+- Keep production packages free of direct and indirect cycles, including cycles through the root package. Resolve cycles by moving shared responsibilities or extracting a contract.
+- Run `./gradlew :app:testDebugUnitTest` to [check for cycles](docs/guidelines/architecture.md#architecture-fitness-functions). Pull request CI runs the same task. Review dependency directions separately.
+- Review the [planned checks](docs/guidelines/architecture.md#planned-checks) for each new package. Add applicable checks with the first classes they cover. Verify that tests import those production classes and exclude fixtures.
+- Update the dependency table and tests together when a boundary changes.
 
 ## App Versioning
 
-- Set `versionName` in `app/build.gradle.kts` to `MAJOR.MINOR.PATCH`. Assess changes against the [release compatibility contract](docs/product-specs/android-client.md#release-compatibility-contract) since the previous release.
-- During initial development (`0.y.z`), increment MINOR for new features or breaking changes and PATCH for compatible fixes. From `1.0.0` onward, increment MAJOR for breaking changes, MINOR for compatible features, and PATCH for compatible fixes. Use the highest applicable change and reset lower components to zero.
-- Increment `versionCode` independently for each new distributed build. Use the next integer above the highest code already distributed.
-- Record user-visible changes under [Unreleased](CHANGELOG.md#unreleased). Explain breaking changes and any migration steps. At release, move those entries under the version and date and retain an empty Unreleased section. Changes limited to tests, developer documentation, or internal refactoring need no version bump.
+Set `versionName` in `app/build.gradle.kts` to `MAJOR.MINOR.PATCH`. Classify changes under the [release compatibility contract](docs/product-specs/android-client.md#release-compatibility-contract). Apply the first matching row once per release.
+
+| Changes since the previous release | Initial development (`0.y.z`) | From `1.0.0` onward |
+| --- | --- | --- |
+| Any breaking change | MINOR | MAJOR |
+| Any compatible new feature | MINOR | MINOR |
+| Any compatible fix | PATCH | PATCH |
+| Only tests, developer documentation, or internal refactoring | No change required | No change required |
+
+Increment the selected component by one and reset lower components to zero. For each distributed build, set `versionCode = max(previously distributed version codes) + 1` independently of `versionName`.
+
+Record user-visible changes under [Unreleased](CHANGELOG.md#unreleased). Explain breaking changes and migration steps. At release, move the entries under the version and date. Keep an empty Unreleased section.
 
 ## Commits and Pull Requests
 
-Follow the [commit and PR guidelines](docs/guidelines/development-workflow.md#commits-and-pull-requests). After merge, delete the working branch locally and remotely.
+Follow the [commit and PR guidelines](docs/guidelines/development-workflow.md#commits-and-pull-requests). After the PR merges, delete its working branch locally and remotely.

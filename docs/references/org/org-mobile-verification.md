@@ -1,10 +1,10 @@
 # Verifying Org Mobile sync in Emacs
 
-These tests reproduce the file formats and pull results in the [Org Mobile protocol guide](org-mobile.md). They ran on Linux with GNU Emacs 31.1, Org 9.8.7, and UTF-8. Appending test records to a local staging file simulates the Android client. The tests require neither an Android device nor a server.
+These tests reproduce the [Org Mobile protocol examples](org-mobile.md) on Linux with GNU Emacs 31.1, Org 9.8.7, and UTF-8. Local appends simulate Android uploads. No device or server is required. Results apply to these inputs and versions. They do not establish underlying causes or guarantee behavior on other versions.
 
 ## Round trip
 
-Run the entire block in Bash with Emacs and a checksum utility installed. The test environment used `shasum`. The subshell sets `HOME` to a temporary directory so the test runs independently of your Emacs settings and Org files. The first line of output gives the path to the test files, which remain available after the run.
+Run the entire block in Bash with Emacs and a checksum utility. These tests used `shasum`. The subshell uses a temporary `HOME` to isolate your Emacs settings and Org files. The first output line gives the workspace path. Files remain there after the run.
 
 ```bash
 (
@@ -79,11 +79,11 @@ ORG
 )
 ```
 
-Inspect `first-push/` for the initial files, `sent.org` for the client's submission, and `stage/` for the files after the second push. Agenda dates and generated IDs can vary between runs. The observed pull summary was `1 new, 1 edits, 1 flags, 0 errors`. The test calls `org-save-all-org-buffers` explicitly to write the changes to disk in batch mode.
+Compare `first-push/`, the submission in `sent.org`, and `stage/` after the second push. Agenda dates and generated IDs may vary. The observed pull summary was `1 new, 1 edits, 1 flags, 0 errors`. Batch mode uses an explicit `org-save-all-org-buffers` call to save changes to disk.
 
 ## Checksums, conflicts, and retries
 
-Run this test independently in Bash on Linux with Emacs, GNU sed, `shasum`, `md5sum`, and `sha256sum`. The assertions reflect observations on Org 9.8.7. If a check fails on another version, inspect the files in the directory printed at startup.
+Run this block separately in Bash on Linux with Emacs, GNU sed, `shasum`, `md5sum`, and `sha256sum`. If another Org version fails a check, inspect the workspace printed at startup.
 
 ```bash
 (
@@ -165,7 +165,7 @@ ORG
 )
 ```
 
-The first pull should report one conflict. The second should advance the repeating task twice. The table shows the checksums of the initial `tasks.org` before either pull. Only the `sha256sum` result was truncated in `checksums.dat`.
+Expect one conflict on the first pull and two advances of the repeating task on the second. The table compares the full digests of the initial `tasks.org` with their entries in `checksums.dat`.
 
 | Command | Full digest of the original file | Portion in `checksums.dat` |
 | --- | --- | --- |
@@ -175,7 +175,7 @@ The first pull should report one conflict. The second should advance the repeati
 
 ## Index entries and edit targets
 
-This independent Bash test runs push and pull in separate Emacs processes. The final step deliberately overwrites a test capture in the temporary directory.
+Run this Bash test independently. It uses separate Emacs processes for push and pull. The final step deliberately overwrites a test capture in the temporary directory.
 
 ```bash
 (
@@ -271,50 +271,87 @@ ORG
 
 | Step | Expected observations |
 | --- | --- |
-| First push | `first-push/index.org` lists both global and file-specific TODO sequences. The braces around the file's mutually exclusive tags `east` and `west` disappear in the index. |
-| First pull | **Expect two errors.** `DONE` is invalid in `tasks.org`. The ID from `extra.org` appears in the agenda, but Emacs cannot locate the original entry. |
-| Second pull | Both changes to `OK` and `DONE` succeed. The earlier errors remain in the inbox. |
-| After changing the views | The source copies in `stale-view/` are up to date. The old agenda and its index link remain, but its checksum row is missing. |
-| After the name collision | The staged `mobileorg.org` matches the source file with that name. The pending capture is gone. |
+| First push | `first-push/index.org` lists global and local TODO sequences. The exclusive tags `east` and `west` lose their grouping braces. |
+| First pull | **Expect two errors.** `DONE` is invalid in `tasks.org`. Emacs cannot locate the entry in `extra.org` despite its ID appearing in the agenda. |
+| Second pull | The changes to `OK` and `DONE` succeed. Earlier errors remain in the inbox. |
+| After changing views | `stale-view/` has current source copies. The old agenda and index link remain. The agenda checksum row is missing. |
+| After the name collision | The staged `mobileorg.org` matches the source of that name. The pending capture is gone. |
 
 ## Additional cases
 
-Each row describes a separate test. Start with the [round trip](#round-trip) setup in a fresh workspace each time. Adjust the source files and outgoing records as indicated. After pulling, compare the original file, the inbox, and the staged `mobileorg.org`. Replace the round trip assertions with the checks for each case.
+Start each case in a fresh [round trip](#round-trip) workspace. Adapt the inputs and replace the assertions as indicated. After pull, compare the original file, inbox, and staged `mobileorg.org`.
 
 | Test input or setup | Observed result on Org 9.8.7 |
 | --- | --- |
-| Send a TODO edit with old value `OPEN`, current state `TODO`, and new value `DONE`. | The state stayed `TODO`. An inbox error identified the expected and actual states. |
-| Set the new value to the current value. Send one of `WAIT → TODO`, `old → Review the spec`, `:home: → :work:urgent:`, or `B → A` per run. | The state, heading, tags, and priority each stayed unchanged. All tests reported zero errors despite the mismatched old value. |
-| Change `tags` from `:work:urgent:` to `:work:home:other:`. | Emacs applied both mutually exclusive tags `work` and `home` and the unlisted tag `other`. |
-| Address a TODO edit to `id:missing`. | The inbox contained `BAD REFERENCE`. Emacs emptied the staged file despite the failed edit. |
-| Remove the file title and parent heading. Make `* TODO [#A] Review the spec :work:urgent:` the first line. Test a TODO edit, a flag, and a heading edit separately, resetting the file each time. | The TODO edit and flag each left `Before first headline` in the inbox. The heading edit reported zero errors but had no effect. Resetting matters because Emacs can insert `#+LAST_MOBILE_CHANGE:` above the first heading. |
-| Remove the ID, set `org-mobile-force-id-on-agenda-items` to `nil`, and push. | A TODO edit addressed to `olp:tasks.org:Work/Review the spec` succeeded. For the file in the subdirectory, the agenda emitted `olp:café list.org:/Buy apples`. Emacs could not find the heading at that address. |
-| Keep the property drawer in the source and send only the prose as the old `body` value. | Emacs reported a body conflict. |
-| Add `-f org-id-update-id-locations` immediately before `-f org-mobile-pull`. Use the four lines from `:PROPERTIES:` through `Check the acceptance criteria.` as the old `body` and send only prose as the new value. | The ID and property drawer disappeared from the original. In one run without prior ID registration, the same input interrupted the pull with `Invalid search bound`. |
-| Include the `SCHEDULED` line and property drawer in both `body` values. | With the ID location registered in advance, Emacs updated the prose and preserved the schedule, ID, and child heading. |
-| Send `F(edit:scheduled)`, `F(edit:deadline)`, or an unknown edit type. | Emacs counted the edits, reported zero errors, and left the target fields unchanged. Check the actual file as well as the summary. |
-| Use a blank line for an absent TODO state or tag list. | Both adding and clearing each field worked. |
-| Change the priority from a blank line to `A` and, separately, from `A` to a blank line. | Adding the priority succeeded. Clearing it timed out after six seconds with either a blank line or a single space. With a blank line and `--eval '(setq unread-command-events (list 32))'` before pull, Emacs prompted for a choice and the simulated space key cleared the priority. Unattended removal remains unreliable. See [Priorities](https://orgmode.org/manual/Priorities.html). |
-| Set `org-priority-highest`, `org-priority-lowest`, and `org-priority-default` to 1, 4, and 2 respectively. | Sending `1` and `2` as the old and new `priority` values changed `[#1]` to `[#2]`. |
-| Send a TODO edit to `id:test-01` using CRLF or omit the final newline. | Both edits worked. In the test inbox, capture text with CRLF became LF and Emacs added a missing final newline. |
-| Include a normal child heading in a capture. In a separate run, include a flag as a child heading. | Ordinary children and grandchildren stayed in the capture. Emacs removed `** F() [[id:test-01][Review the spec]]` from the capture and flagged the source entry. Lowercase `f()` had the same effect. |
-| Create `stage/dir/` and set `org-mobile-index-file` to `"dir/start.org"`. | The index linked to `file:tasks.org`. The copy was at `stage/tasks.org`. The checksum file listed `dir/start.org` and `tasks.org`. |
-| Send two flags for the same item with notes A and B, in that order. | Only B remained in `THEFLAGGINGNOTE`. For a multiline note, the property represented line breaks as literal `\n` sequences. |
-| Send only a heading with a one-character title, either `* A` or a single Japanese character (U+4E00). | Both appeared in the inbox with a count of `0 new`. Two-character titles, `* AB` and the Japanese characters U+30E1 U+30E2, each produced `1 new`. |
+| Send `OPEN → DONE` for a task currently in `TODO`. | The state stayed `TODO`. An inbox error identified the expected and actual states. |
+| Request the current value. Test `WAIT → TODO`, `old → Review the spec`, `:home: → :work:urgent:`, and `B → A` separately. | State, heading, tags, and priority stayed unchanged. Each test reported zero errors despite the incorrect old value. |
+| Change `tags` from `:work:urgent:` to `:work:home:other:`. | Emacs applied both exclusive tags `work` and `home` and the unlisted tag `other`. |
+| Address a TODO edit to `id:missing`. | The inbox contained `BAD REFERENCE`. Emacs emptied the staged file despite the failure. |
+| Remove the title and parent heading. Put `* TODO [#A] Review the spec :work:urgent:` on line 1. Reset before testing each action. | A TODO edit and a flag each left `Before first headline` in the inbox. A heading edit reported zero errors but had no effect. Resetting matters because Emacs can insert `#+LAST_MOBILE_CHANGE:` above the heading. |
+| Remove the ID, set `org-mobile-force-id-on-agenda-items` to `nil`, and push. | A TODO edit to `olp:tasks.org:Work/Review the spec` succeeded. For the nested file, the agenda emitted `olp:café list.org:/Buy apples`. Emacs could not find that heading. |
+| Use a blank line for an absent TODO state or tag list. | Adding and clearing each field worked. |
+
+### Body and date edits
+
+| Test input or setup | Observed result on Org 9.8.7 |
+| --- | --- |
+| Keep the source property drawer. Send only prose as the old `body`. | Emacs reported a body conflict. |
+| Insert `-f org-id-update-id-locations` immediately before `-f org-mobile-pull`. Use the four lines from `:PROPERTIES:` through `Check the acceptance criteria.` as the old `body`. Send only prose as the new value. | The ID and property drawer disappeared. In one run without prior ID registration, the same input interrupted pull with `Invalid search bound`. |
+| Add a schedule and child heading to the source. Register the ID before pull. Include the `SCHEDULED` line and property drawer in both `body` values. | Emacs updated the prose and preserved the schedule, ID, and child heading. |
+| Send `F(edit:scheduled)`, `F(edit:deadline)`, or an unknown edit type. | Emacs counted the edits and reported zero errors. The fields stayed unchanged. Check the file as well as the summary. |
+
+### Priorities
+
+| Test input or setup | Observed result on Org 9.8.7 |
+| --- | --- |
+| Change a blank priority to `A`. | Emacs added the priority. |
+| Clear `A` with a blank line or a single space. | Both attempts timed out after six seconds. |
+| Retry the blank line with `--eval '(setq unread-command-events (list 32))'` before pull. | Emacs prompted for a choice. The simulated space key cleared the priority. Unattended [priority removal](https://orgmode.org/manual/Priorities.html) remains unreliable. |
+| Set `org-priority-highest`, `org-priority-lowest`, and `org-priority-default` to 1, 4, and 2. Send `1 → 2`. | Emacs changed `[#1]` to `[#2]`. |
+
+### Record formatting and flags
+
+| Test input or setup | Observed result on Org 9.8.7 |
+| --- | --- |
+| Send a TODO edit to `id:test-01` using CRLF or omit the final newline. | Both edits worked. For captures, Emacs converted CRLF to LF in the inbox and added a missing final newline. |
+| Include a normal child heading in a capture. Separately, include a flag as a child heading. | Ordinary children and grandchildren stayed in the capture. Emacs removed `** F() [[id:test-01][Review the spec]]` and flagged the source entry. Lowercase `f()` had the same effect. |
+| Send two flags for one item with notes A then B. | Only B remained in `THEFLAGGINGNOTE`. Multiline notes used literal `\n` for line breaks. |
+| Send only a heading. Compare one-character titles (`* A` or U+4E00) with two-character titles (`* AB` or U+30E1 U+30E2). | Both short titles reached the inbox with `0 new`. Both longer titles produced `1 new`. |
+
+### Index path
+
+Create `stage/dir/` and set `org-mobile-index-file` to `"dir/start.org"`. The index linked to `file:tasks.org`. The copy was at `stage/tasks.org`. The checksum list contained `dir/start.org` and `tasks.org`.
 
 ### Forced changes and ambiguous references
 
-- **Forced changes** — Use `test-01` from the round trip and send four edits in order. For `todo`, `heading`, `tags`, and `priority`, use `WAIT → DONE`, `Old name → Updated`, `:home: → :work:`, and `C → B` respectively. Restore the original file before each run. Insert a setting such as `--eval "(setq org-mobile-force-mobile-change '(todo))"` just before `-f org-mobile-pull`. Compare the results with [section 6 of the protocol guide](org-mobile.md#6-changes-and-conflicts).
-- **Duplicate IDs** — In the same file, duplicate the entire `** TODO` entry, including its properties. Change only the second heading's title to `Duplicate`. Sending a TODO edit to `[[id:test-01][Duplicate]]` changed only the first entry to DONE.
-- **Identical outline paths** — Set `org-mobile-force-id-on-agenda-items` to `nil`. Include both `tasks.org` and `sub/tasks.org` in the push. Give each a title line and `* TODO Buy apples`. The agenda contained `olp:tasks.org:/Buy apples` twice. An edit using that address changed the file at the root. Using `olp:sub/tasks.org:/Buy apples` changed the file in the subdirectory.
+#### Forced changes
+
+Use `test-01` from the round trip. Restore the original before each run and send these edits in order.
+
+| Field | Change |
+| --- | --- |
+| `todo` | `WAIT → DONE` |
+| `heading` | `Old name → Updated` |
+| `tags` | `:home: → :work:` |
+| `priority` | `C → B` |
+
+Insert a setting such as `--eval "(setq org-mobile-force-mobile-change '(todo))"` just before `-f org-mobile-pull`. Compare results with the [forced changes table](org-mobile.md#forced-changes).
+
+#### Duplicate IDs
+
+Duplicate the entire `** TODO` entry in the same file, including its properties. Change only the second title to `Duplicate`. A TODO edit to `[[id:test-01][Duplicate]]` changed only the first entry to `DONE`.
+
+#### Identical outline paths
+
+Set `org-mobile-force-id-on-agenda-items` to `nil`. Give `tasks.org` and `sub/tasks.org` each a title line and `* TODO Buy apples`. Push both files.
+
+The agenda listed `olp:tasks.org:/Buy apples` twice. An edit to that address changed the root file. An edit to `olp:sub/tasks.org:/Buy apples` changed the nested file.
 
 ### Simulating concurrent writes
 
-These local tests controlled the order of reads and writes to `mobileorg.org`. Each simulated client appended to its own copy and unconditionally replaced the entire file. The tests did not use WebDAV or Android hardware.
+Each simulated client read `mobileorg.org`, appended to its own copy, and unconditionally replaced the entire file. These local tests controlled the order of operations without WebDAV or Android hardware.
 
-| Sequence of operations | Inbox after pulling |
+| Sequence of operations | Inbox after pull |
 | --- | --- |
-| After the first push, have two clients read the same file. Append `* First` to the first copy and `* Second` to the second. Write the first copy, write the second copy, then pull. | Only `Second` remained. The second write erased the first. |
-| Write `* First`. Let the client read it, then pull in Emacs. Have the client append `* Second` to its stale copy and write it back. Pull again. | The inbox contained `First`, `First`, `Second` in that order. Emacs imported the original capture twice. |
-
-These observations apply to the tested inputs and environment. They do not establish the underlying causes or guarantee behavior across Org versions.
+| After push, both clients read the same file. One appends `* First` and the other appends `* Second`. Write the copies in that order, then pull. | Only `Second` remained. The second write erased the first. |
+| Write `* First`. Let the client read it, then pull in Emacs. Append `* Second` to the stale copy, write it back, and pull again. | Emacs imported the original twice. The inbox contained `First`, `First`, `Second` in that order. |

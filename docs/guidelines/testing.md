@@ -1,18 +1,25 @@
 # Android testing strategy
 
-Use the [feature acceptance criteria](../product-specs/android-client.md#acceptance-criteria-by-feature) to decide what a test must prove. The scenarios below guide future implementation. They do not describe current test coverage. Follow the [recommended sequence](#recommended-test-sequence) and write a failing test for each behavior before implementing it.
+Derive expected behavior from the [acceptance criteria](../product-specs/android-client.md#acceptance-criteria-by-feature). The [test sequence](#recommended-test-sequence) and [scenarios](#compatibility-and-recovery-scenarios) describe planned tests. See [JVM coverage](#jvm-coverage) for measurement instructions.
 
 ## Test-driven development
+
+For each new feature or bug fix, follow this cycle.
 
 1. **Red** — Write a test first. Verify it fails for the expected reason.
 2. **Green** — Write just enough code to pass.
 3. **Refactor** — Improve the code while keeping tests green. Run `./gradlew :app:detekt` and resolve violations before finishing each refactoring.
 
+When refactoring existing code, first add tests for any uncovered behavior you need to preserve. Verify that they pass before and after the refactoring.
+
 Do not skip tests or weaken assertions to make a build pass. When a requirement changes, update the expected behavior in the test and explain the change.
 
-Use JUnit 4 for pure Kotlin tests in `app/src/test/java/`. Use AndroidJUnit4 in `app/src/androidTest/java/`, with Compose UI testing or Espresso as needed. Mirror production packages, suffix test classes with `Test`, and describe behavior in method names like `addition_isCorrect`. No coverage threshold is configured.
-
 ## Where to test
+
+- **JVM** — Use JUnit 4 in `app/src/test/java/`. Run `./gradlew :app:testDebugUnitTest`.
+- **Device or emulator** — Use AndroidJUnit4 in `app/src/androidTest/java/`. Add Compose UI testing or Espresso as needed. Run `./gradlew :app:connectedDebugAndroidTest`.
+
+Mirror production packages. End test class names with `Test`. Describe behavior in method names such as `addition_isCorrect`.
 
 | Subject | Test environment | What to assert |
 | --- | --- | --- |
@@ -23,83 +30,19 @@ Use JUnit 4 for pure Kotlin tests in `app/src/test/java/`. Use AndroidJUnit4 in 
 | Persistence and folder access | AndroidJUnit4 with real storage and a test document provider | Reopen stored data and exercise Android permission handling. |
 | Compose | AndroidJUnit4 and Compose UI tests | Visible content, enabled actions and callbacks in response to user input. |
 
-Use real core functions and representative files. Prefer [controllable fakes](https://developer.android.com/training/testing/fundamentals/test-doubles) for I/O failures. A fake staging destination can save the bytes and then lose the response. Use a mock when a specific interaction is the behavior under test and the result is otherwise hard to observe. Verify provider capabilities separately with the actual provider before enabling writes.
+Use real core functions and representative files. Prefer [controllable fakes](https://developer.android.com/training/testing/fundamentals/test-doubles) for I/O failures. A fake can save the bytes and then drop the response. Use a mock when the interaction itself matters and is hard to observe otherwise.
 
-Run JVM tests with `./gradlew :app:testDebugUnitTest` and device tests with `./gradlew :app:connectedDebugAndroidTest`. See the [AAA examples](#arrange-act-assert-aaa) and [JVM coverage guidance](#jvm-coverage).
-
-## Recommended test sequence
-
-| Stage | Checks |
-| --- | --- |
-| 1. Reading | Parse the index, multiple TODO sequences, paths containing spaces and Japanese characters, and mixed checksum formats. Navigate from an agenda entry with a unique ID to its staged source copy. Open the previous snapshot offline. |
-| 2. Capture | Retain drafts through restarts. Preserve existing staged records. Verify each capture appears exactly once in the inbox after pull. Avoid duplicate uploads after connection loss. |
-| 3. Flags and edits | Round-trip an ID-based flag and TODO edit. Test stale old values, missing IDs, duplicate IDs, and the same item in multiple views. Then check tags, priorities, and heading edits. |
-| 4. Broader compatibility | Test multiple Org versions, outline paths, body and date edits, encryption, and conflicts between devices separately. |
-
-Use JUnit 4 for pure Kotlin tests of parsing and record generation. Use AndroidJUnit4 for folder selection, permissions, and display after restart. The [Emacs verification results](../references/org/org-mobile-verification.md) cover local file exchange with Emacs. Android devices, sync providers, and WebDAV servers have yet to be tested.
-
-## Coroutines and flows
-
-- Use [runTest and virtual time](https://developer.android.com/kotlin/coroutines/test) for coroutine unit tests. Share one `TestCoroutineScheduler` across injected test dispatchers. For local tests using `viewModelScope`, replace Main before creating the ViewModel and reset it in teardown.
-- Run queued work at the current time with `runCurrent()`. To test a retry delay, assert no attempt before the deadline, advance to it with `advanceTimeBy`, then call `runCurrent()` and check the attempt count. Use `advanceUntilIdle()` for finite work. Avoid real sleeps.
-- For [StateFlow tests](https://developer.android.com/kotlin/flow/test), read `value` after the action settles. With `stateIn` and `WhileSubscribed` or lazy sharing, start a collector in `backgroundScope` and let it subscribe before triggering the action. Rapid updates may skip intermediate values.
-- To check progress, pause a fake download, assert that the saved list remains visible while refreshing, then release the fake with an error. Check that the list and error are visible and `isRefreshing` is false.
-- Collect, cancel and collect again. Verify that observation alone causes no writes or sync requests. Tap **Refresh** once and verify one request, including after recomposition.
-
-## Compatibility and recovery scenarios
-
-### Reading
-
-Follow the [incremental download procedure](../references/org/org-mobile.md#recommended-incremental-download-procedure-for-android). Exercise these cases before adding uploads.
-
-| Scenario | Expected result |
-| --- | --- |
-| First launch, then a successful download with no files | The UI distinguishes no saved snapshot from a valid empty list. |
-| Configured index path, Japanese characters, spaces and equal filenames in different folders | Each relative path resolves to the correct content. Paths outside the staging root are rejected. |
-| Matching cached file, missing checksums or mixed digest lengths | Reuse only verified complete matches for the same destination and path. Fetch uncertain files and keep the old snapshot if verification fails. |
-| Second file fails, the index changes during transfer, or local publication fails | Compare an independent copy of the previous listing and bytes with the reopened store. Neither changes. |
-| Reopen offline with or without agendas | Saved files remain readable. Preserve view order and hierarchy. Repeated views of one source ID do not count as duplicate source IDs. |
-
-### Capture and sync
-
-Check [outgoing records](architecture.md#recommended-rules-for-building-outgoing-records) and [retry behavior](architecture.md#recommended-storage-and-retry-behavior) separately. Assert both the local record state and the bytes written to staging.
-
-| Scenario | Expected result |
-| --- | --- |
-| Empty, LF-only or populated file with or without a final LF | Preserve the existing bytes, insert a missing separator when needed and append one complete UTF-8 record. |
-| Invalid title, embedded heading, unreadable file, unknown record or unsupported encryption | Preserve user input and issue no write. A failed read never counts as an empty file. |
-| Switch accounts or staging roots with pending changes | Keep drafts and changes bound to the original destination. No pending record crosses destinations. |
-| Foreground and background sync overlap | Pause the first transfer. Verify that the second cannot start a competing transfer for the same destination. |
-| Cancel before writing, then separately interrupt after a write may have started | Keep the first record unsent. Preserve uncertainty about the second and propagate cancellation in both cases. |
-| Fake commits an append and drops the response, or the process restarts during upload | On the next sync, retain the unknown outcome and issue no second append. An empty staging file alone cannot prove import. |
-| WebDAV returns HTTP 412 or lacks a strong validator for replacement | Retain pending changes. Discard stale combined bytes after 412 and re-read before rebuilding. Never send an unconditional replacement. |
-
-### Flags and edits
-
-- Test missing, unresolved, duplicate and outline-only IDs, plus first-line headings. Check the read-only explanation. For an otherwise eligible unique ID, verify the generated target and original field value.
-- Cover multiple TODO sequences, exclusive tag groups and preservation of FLAGGED. If the target disappears or its field changes before upload, retain the edit for review.
-- Preserve the first old value across corrections to an unsent field and the order of repeated completions. Use the [Emacs round trip](../references/org/org-mobile-verification.md#round-trip) to check the imported result, including exactly one inbox entry per capture. A successful staging write alone cannot establish that result.
-
-## Restoration and folder access
-
-| Boundary | Verification |
-| --- | --- |
-| Recomposition and configuration change | Recompose and recreate the activity. Verify selection and scroll position survive where appropriate and no duplicate operation starts. |
-| System recreation | Exercise [saved UI state](https://developer.android.com/develop/ui/compose/state-saving) with StateRestorationTester and recreate the ViewModel from saved identifiers. Verify a missing file falls back to the list. |
-| Process death and fresh launch | In a separate device scenario, terminate the background process and reopen offline. Also start fresh without saved UI state. Verify committed files, drafts, destinations and upload history from disk. Activity recreation alone cannot prove persistence. |
-| Device reboot | Reopen the selected folder using the persisted [SAF grant](https://developer.android.com/training/data-storage/shared/documents-files). Record the provider and device used for this check. |
-| Read-only access, revoked grant or inaccessible moved folder | Allow reading when possible, block unsafe writes and retain pending records. Request reselection when access is lost. Verify the destination again before resuming after access returns. |
-
-Report device, provider and Emacs checks separately when they require manual setup. The JVM suite and ordinary emulator run do not establish compatibility with every sync provider.
+Verify write capabilities with the actual provider before enabling writes. Report manual device, provider, and Emacs checks separately. JVM and emulator tests alone cannot establish compatibility with every provider.
 
 ## Arrange-Act-Assert (AAA)
 
-- **Arrange** the inputs, initial state, and test doubles. Extract repetitive setup into helpers while keeping the conditions that determine the outcome visible in the test.
-- **Act** by exercising the behavior under test. Keep this step short and focused.
-- **Assert** the expected return value or observable effects.
-- Separate phases with one blank line. Avoid extra blank lines within a phase and redundant phase labels. Omit separators when a short test is already clear.
+1. **Arrange** inputs, initial state, and test doubles. Extract repetitive setup while keeping decisive inputs visible.
+2. **Act** on one behavior. Keep this step short.
+3. **Assert** the return value or observable effects.
 
-For a pure function, check the returned value. In this example, the destination, path, and checksum all match. Only the incomplete download prevents reuse.
+Separate phases with one blank line. Omit separators when a short test is already clear. Avoid extra blank lines within phases and redundant phase labels.
+
+For a pure function, check the return value. Here only the incomplete download prevents reuse. The destination, path, and checksum match.
 
 ```kotlin
 @Test
@@ -117,7 +60,7 @@ fun incompleteFile_requiresDownload() {
 }
 ```
 
-For a repository command, check what happened to the stored data. This example uses a proposed test fixture that starts with a saved snapshot and stages two changed files. The first download succeeds, so the test can catch a partial update when the second fails.
+For a repository command, inspect stored data. This proposed fixture starts with a saved snapshot and two changed files. The first download succeeds. Failure on the second must leave the snapshot intact.
 
 ```kotlin
 @Test
@@ -138,18 +81,114 @@ fun secondDownloadFails_preservesSavedFiles() = runTest {
 }
 ```
 
-Here, `readFilesByPath()` returns an independent copy of the saved paths and their text contents. Comparing both catches changes to either the listing or an individual file.
+`readFilesByPath()` returns an independent copy of the paths and text. Comparing both detects changes to the listing or any file.
 
-For Compose tests, arrange the screen state and callbacks, perform a user action, then check the visible result or callback. For example, tap **Refresh** and verify that the screen requests exactly one refresh.
+For Compose, set up screen state and callbacks, perform a user action, then check the visible result or callback. For example, tap **Refresh** once and verify one request.
+
+## Coroutines and flows
+
+Use [`runTest` and virtual time](https://developer.android.com/kotlin/coroutines/test) for coroutine unit tests. Share one `TestCoroutineScheduler` across injected dispatchers. For local `viewModelScope` tests, replace Main before creating the ViewModel and reset it in teardown.
+
+| Behavior | How to verify |
+| --- | --- |
+| Queued work | Use `runCurrent()` for work due now and `advanceUntilIdle()` for finite work. Avoid real sleeps. |
+| Retry delay | Assert no attempt before the deadline. Advance to it with `advanceTimeBy`, call `runCurrent()`, and check the attempt count. |
+| [StateFlow](https://developer.android.com/kotlin/flow/test) | Read `value` after the action settles. Rapid updates may skip intermediate values. For `stateIn` with `WhileSubscribed` or lazy sharing, let a `backgroundScope` collector subscribe before the action. |
+| Refresh progress | Pause a fake download. Check that the saved list stays visible. Release the fake with an error. Verify the list and error are visible and `isRefreshing` is false. |
+| Observation | Collect, cancel, and collect again. Verify no writes or sync requests. Tap **Refresh** once and check for one request even after recomposition. |
+
+## Recommended test sequence
+
+| Stage | Checks |
+| --- | --- |
+| 1. Reading | Parse the index, multiple TODO sequences, paths containing spaces and Japanese characters, and mixed checksum formats. Navigate from an agenda entry with a unique ID to its staged source copy. Open the previous snapshot offline. |
+| 2. Capture | Retain drafts through restarts. Preserve existing staged records. Verify each capture appears exactly once in the inbox after pull. Avoid duplicate uploads after connection loss. |
+| 3. Flags and edits | Round-trip an ID-based flag and TODO edit. Test stale old values, missing IDs, duplicate IDs, and the same item in multiple views. Then check tags, priorities, and heading edits. |
+| 4. Broader compatibility | Test multiple Org versions, outline paths, body and date edits, encryption, and conflicts between devices separately. |
+
+The [Emacs verification results](../references/org/org-mobile-verification.md) cover local file exchange with Emacs. Verify the Android client, sync providers, and WebDAV servers separately.
+
+## Compatibility and recovery scenarios
+
+Use the [Emacs round trip](../references/org/org-mobile-verification.md#round-trip) to verify import. Expect exactly one inbox entry per capture. A successful staging write alone cannot establish import.
+
+### Reading
+
+Follow the [incremental download procedure](../references/org/org-mobile.md#recommended-incremental-download-procedure-for-android). Exercise these cases before adding uploads.
+
+| Scenario | Expected result |
+| --- | --- |
+| First launch, then a successful download with no files | The UI distinguishes no saved snapshot from a valid empty list. |
+| Configured index path, Japanese characters, spaces and equal filenames in different folders | Each relative path resolves to the correct content. Paths outside the staging root are rejected. |
+| Matching cached file, missing checksums, or mixed digest lengths | Reuse a complete cached file only if the destination, relative path, and checksum string all match. Refetch files with missing checksums. Indicate when content cannot be verified. |
+| Download, verification, or local publication fails | Preserve the previous snapshot. |
+| Index or checksum list changes during transfer | Preserve the previous snapshot and retry the download. |
+| Reopen offline with or without agendas | Saved files remain readable. Preserve view order and hierarchy. Repeated views of one source ID do not count as duplicate source IDs. |
+
+To verify snapshot preservation, reopen the store. Compare the listing and file bytes with an independent copy of the previous snapshot. Both must be unchanged.
+
+### Capture and sync
+
+Check [outgoing records](architecture.md#recommended-rules-for-building-outgoing-records) and [retry behavior](architecture.md#retry-decisions) separately. Assert both the local record state and the bytes written to staging.
+
+| Scenario | Expected result |
+| --- | --- |
+| Empty, LF-only, or populated file | Compare the complete result with the [expected bytes](#append-examples). |
+| Invalid title, embedded heading, unreadable file, unknown record or unsupported encryption | Preserve user input and issue no write. A failed read never counts as an empty file. |
+| Change the account, staging root, or index path with pending changes | Keep drafts and changes bound to the original destination. No pending record crosses destinations. |
+| Foreground and background sync overlap | Pause the first transfer. Verify that the second cannot start a competing transfer for the same destination. |
+| Cancel before the write starts | Propagate cancellation. The record remains **Unsent**. |
+| Cancel during a write whose result is unknown | Propagate cancellation. The state becomes **Outcome unknown**. |
+| A fake commits an append but drops the response, or the app restarts in **Uploading** | Treat the outcome as unknown. Verify no automatic second append, even if `mobileorg.org` is empty. |
+| A conditional WebDAV write returns HTTP 412 | Keep the changes **Unsent**. Discard the stale payload. Reread and revalidate the file before rebuilding it. |
+| An existing WebDAV file lacks a strong validator | Retain pending changes. Never send an unconditional replacement. |
+
+#### Append examples
+
+Append one capture, `"* New\n"`, in each independent test. Compare the exact UTF-8 bytes. Quotes delimit strings and `\n` represents one LF byte.
+
+| Existing bytes | Expected bytes after append |
+| --- | --- |
+| `""` | `"* New\n"` |
+| `"\n"` | `"\n* New\n"` |
+| `"* Old"` | `"* Old\n* New\n"` |
+| `"* Old\n"` | `"* Old\n* New\n"` |
+
+### Flags and edits
+
+| Scenario | Expected result |
+| --- | --- |
+| Each row of the [target decision table](../product-specs/android-client.md#flag-and-edit-targets) | Verify the explanation for each read-only target. For eligible targets, check the generated link. For edits, also check the old value. |
+| Multiple TODO sequences or exclusive tag groups | Validate choices against the target file. Preserve any existing `FLAGGED` tag during ordinary tag edits. |
+| Target disappears or its field changes before upload | Retain the edit for review. |
+| Correct one unsent edit from `A → B` to `A → C` | Emit one edit with old value `A` and new value `C`. |
+| Submit two separate edits with predictable results, `A → B` then `B → C` | Emit both edits in order. The second old value is `B`. |
+| Complete a repeating task more than once | Preserve the order of completions. |
+
+### Restoration and folder access
+
+| Boundary | Verification |
+| --- | --- |
+| Recomposition and configuration change | Recompose and recreate the activity. Verify selection and scroll position survive where appropriate and no duplicate operation starts. |
+| System recreation | Test [saved UI state](https://developer.android.com/develop/ui/compose/state-saving) with `StateRestorationTester`. Recreate the ViewModel from saved identifiers. If the file is missing, expect the list. |
+| Process death and fresh launch | On a device, terminate the background process and reopen offline. Also launch without saved UI state. Verify files, drafts, destinations, and upload history from disk. Activity recreation alone cannot prove persistence. |
+| Device reboot | Reopen the selected folder using the persisted [SAF grant](https://developer.android.com/training/data-storage/shared/documents-files). Record the provider and device used for this check. |
+| Read-only access, revoked grant or inaccessible moved folder | Allow reading when possible, block unsafe writes and retain pending records. Request reselection when access is lost. Verify the destination again before resuming after access returns. |
 
 ## JVM coverage
 
-- Use line and branch coverage to find untested behavior. Keep CI free of minimum coverage thresholds.
-- Prioritize assertions about data integrity, conflicts, and recovery from sync failures. Avoid tests written solely to raise percentages.
-- Before refactoring code with gaps in its tests, capture the current behavior in tests and verify they pass before and after the change.
+Use line and branch coverage to find untested behavior. Prioritize data integrity, conflicts, and recovery from sync failures. Avoid tests written solely to raise percentages.
 
-Run `./gradlew :app:createDebugUnitTestCoverageReport` and open `app/build/reports/coverage/test/debug/index.html`. Pull request CI reads the totals from `report.xml` in the same directory and displays line and branch coverage in the GitHub Actions job summary. Download the `android-reports` artifact within seven days for the HTML and XML reports.
+Run `./gradlew :app:createDebugUnitTestCoverageReport`. Open `app/build/reports/coverage/test/debug/index.html`. PR CI reads `report.xml` in the same directory and posts the totals in the GitHub Actions job summary. Both reports are available in the `android-reports` artifact for seven days.
 
-These figures cover debug JVM tests only. Instrumented tests run separately. A missing counter or a metric with no measurable items appears as `N/A`. A result of 0% means the report includes measurable items and the tests exercised none of them. CI checks that the reports are generated and applies no minimum percentage.
+Coverage includes debug JVM tests only. Instrumented tests run separately. CI checks that both reports exist. Keep CI free of percentage thresholds.
 
-Use the HTML report to find untested decisions in changed code. For example, if the successful download path runs but the failure branch remains uncovered, simulate a failure on the second file and assert that both the previous listing and file contents survive. Even a covered branch needs an assertion that detects an incorrect result.
+For each line or branch counter, let `total = covered + missed`.
+
+| Condition | CI summary |
+| --- | --- |
+| Counter absent or `total = 0` | `N/A` |
+| `total > 0` and `covered = 0` | `0.0%` |
+| `covered > 0` | `100 × covered / total` percent, rounded to one decimal place |
+
+Inspect changed code in the HTML report. For example, if only successful downloads are covered, [fail the second download](#arrange-act-assert-aaa) and verify that the listing and contents survive. Even a covered branch needs an assertion that detects an incorrect result.
