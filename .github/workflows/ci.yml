@@ -28,8 +28,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      - name: Build debug APKs, run unit tests and lint
-        run: ./gradlew --continue :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest
+      - name: Build debug APKs, run unit tests, lint and Detekt
+        run: ./gradlew --continue :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:detekt :app:assembleDebugAndroidTest
 
       - name: Enable KVM for the emulator
         run: |

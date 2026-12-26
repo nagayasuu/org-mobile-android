@@ -18,6 +18,7 @@ Install Android SDK Platform 37.1. Gradle requests JDK 25 for its daemon. Keep t
 | `./gradlew :app:installDebug` | Install the debug app on a connected device or emulator running API 35 or higher. |
 | `./gradlew :app:testDebugUnitTest` | Run local JVM tests. |
 | `./gradlew :app:connectedDebugAndroidTest` | Run instrumented tests on a connected device or emulator. |
+| `./gradlew :app:detekt` | Check Kotlin source and tests against `config/detekt/detekt.yml`. |
 | `./gradlew :app:lintDebug` | Run Android Lint and review findings in `app/build/reports/lint-results-debug.html`. |
 
 Add the Android SDK's `platform-tools` directory to your `PATH` before using `adb`. After installation, launch the app with `adb shell am start -n com.nagayasuu.orgmobile/.MainActivity`.
@@ -32,7 +33,7 @@ Use TDD for features and bug fixes.
 
 1. **Red** — Write a test first. Verify it fails for the expected reason.
 2. **Green** — Write just enough code to pass.
-3. **Refactor** — Improve the code while keeping tests green.
+3. **Refactor** — Improve the code while keeping tests green. Run `./gradlew :app:detekt` and resolve violations before finishing each refactoring.
 
 Run all relevant tests and Android Lint before completing implementation.
 
