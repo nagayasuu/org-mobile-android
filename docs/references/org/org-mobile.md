@@ -1,25 +1,34 @@
 # Org Mobile protocol
 
-**Emacs owns the original Org files. Android reads staged copies offline and appends captures and change requests to `mobileorg.org`.** A successful upload confirms that the records reached the staging area. Only a later pull in Emacs can apply the changes.
+**Emacs owns the original Org files.** The proposed Android client reads offline copies and appends captures and change requests to the staged `mobileorg.org`. A successful upload confirms delivery to staging. Emacs processes the records on a later pull.
 
-The [Org Mobile chapter of The Org Manual](https://orgmode.org/manual/Org-Mobile.html) describes the workflow and expectations for mobile clients. It leaves some file formats and cross-version behavior unspecified. This guide distinguishes four kinds of information, reviewed on 2026-12-20.
+[The Org Manual](https://orgmode.org/manual/Org-Mobile.html) leaves some file formats and cross-version behavior unspecified. This guide distinguishes four sources of information, reviewed on 2026-12-20.
 
-- **Manual** — Behavior described in the official manual. References for general Org syntax appear alongside the relevant rules.
-- **Public settings** — Help for variables and commands in GNU Emacs 31.1 with Org 9.8.7 (`C-h v` and `C-h f`). Defaults were checked in that environment.
-- **Observed** — Results from running public commands with independently created test data. See the [verification procedures and edge cases](org-mobile-verification.md). No source code from existing implementations was reused.
-- **Recommendation** — Design choices proposed for this Android client. The [Android client specification](../../product-specs/android-client.md) summarizes the proposed scope.
+- **Manual** — Official Org documentation, with links to syntax rules where relevant.
+- **Public settings** — Command and variable help (`C-h f` and `C-h v`) and defaults in GNU Emacs 31.1 with Org 9.8.7.
+- **Observed** — [Tests of public commands](org-mobile-verification.md) with independent test data. No source code from existing implementations was reused.
+- **Recommendation** — Design choices for the proposed [Android client](../../product-specs/android-client.md).
 
 ## 1. Purpose and operation
 
-[Org Mobile](https://orgmode.org/manual/Org-Mobile.html) is a file exchange protocol for using a desktop Org setup on the go. Emacs selects the files and generates agenda views. A mobile device downloads a snapshot for offline reading and capture. To edit an existing entry, the client records the target and the requested change. Emacs processes the request on import, so the client can leave agenda queries and repeating task logic to Emacs.
+[Org Mobile](https://orgmode.org/manual/Org-Mobile.html) lets a mobile device use a desktop Org setup through file exchange. Emacs selects files and generates agendas. The device downloads a snapshot for offline reading and capture. For edits, it records the target and requested change. Emacs handles agenda queries and repeating tasks.
 
-**Recommendation** — Show the last downloaded snapshot, pending local actions, and upload status separately. The originals can change while the device is offline. Even after an upload, the previous state can remain visible until Emacs publishes a new snapshot.
+**Recommendation** — Show the snapshot, pending local actions, and upload status separately. Originals can change while the device is offline. After uploads, the snapshot can remain stale until the next push and download.
 
 ## 2. Sync protocol and data flow
 
-**Manual** — Both sides need read and write access to a shared directory called the staging area. See [Setting up the staging area](https://orgmode.org/manual/Setting-up-the-staging-area.html), [Pushing to the mobile application](https://orgmode.org/manual/Pushing-to-the-mobile-application.html), and [Pulling from the mobile application](https://orgmode.org/manual/Pulling-from-the-mobile-application.html).
+**Manual** — Both sides need read and write access to a shared directory, the [staging area](https://orgmode.org/manual/Setting-up-the-staging-area.html).
 
-**Terminology** — The opening of the manual's pull section covers downloading files, appending changes, and moving records to the inbox. Following the command help and observed behavior, this guide uses *push* and *pull* for the Emacs commands and *download* and *upload* for Android operations. Running `org-mobile-pull` does not import drafts still on the device or changes made directly to staged copies of source files.
+The manual's [pull section](https://orgmode.org/manual/Pulling-from-the-mobile-application.html) also describes downloads and appends. This guide follows command help and observed behavior.
+
+| Operation | Actor | Effect |
+| --- | --- | --- |
+| [Push](https://orgmode.org/manual/Pushing-to-the-mobile-application.html) | Emacs | Publish source copies, agenda views, the index, and checksums. |
+| Download | Android | Read the index and fetch changes for offline use. |
+| Upload | Android | Append captures, flags, and edits to `mobileorg.org`. |
+| Pull | Emacs | Move records to the inbox, clear `mobileorg.org`, then process the requests. |
+
+`org-mobile-pull` cannot import drafts still on the device or direct changes to staged source copies.
 
 ```mermaid
 sequenceDiagram
@@ -51,15 +60,7 @@ sequenceDiagram
     S-->>A: Updated snapshot
 ```
 
-| Step | Operation | Result |
-| --- | --- | --- |
-| 1 | Emacs runs `org-mobile-push` | Emacs stages copies of selected files, agenda views, an index, and checksums. |
-| 2 | Android downloads | The client reads the index, fetches changed files, and makes the snapshot available offline. |
-| 3 | Android uploads | The client appends new notes (captures), review flags, and edit events to the staged `mobileorg.org`. |
-| 4 | Emacs runs `org-mobile-pull` | Emacs moves the records to its local inbox, empties the staged `mobileorg.org`, then processes changes. Review captures and errors in the inbox and flagged entries in a dedicated agenda. |
-| 5 | Emacs saves and pushes again, then Android downloads | The client receives the latest source data. A capture appears in the next snapshot only if the inbox or the file it was moved to is included in the push. |
-
-These operations can happen at different times as long as both sides use the same staging area. With folder sync, the device writes to its local folder, a separate service transfers the file to the desktop, and Emacs imports it. The [Org FAQ](https://orgmode.org/worg/org-faq/) also describes transferring files between a local working directory and remote storage.
+A later snapshot includes a capture only if Emacs pushes the inbox or the file containing the moved capture. The two sides can work at different times if they use the same staging area. With folder sync, a separate service transfers files between device and desktop. See the [Org FAQ](https://orgmode.org/worg/org-faq/).
 
 ## 3. File types, structure, and roles
 
@@ -72,7 +73,11 @@ These operations can happen at different times as long as both sides use the sam
 | Staging area — `mobileorg.org` | Org text containing captures, edits, and flags. The help for `org-mobile-capture-file` describes the name as fixed. | Read the latest contents and append, even when the index has no link to this file. |
 | Desktop — originals and inbox | The user's Org files and the destination for pulled records. | Use the staging area. Never write directly to the originals or inbox. |
 
-**Name collisions** — Keep the relative paths of published source files distinct from the index, `agendas.org`, `checksums.dat`, and `mobileorg.org`. In a test with a source file named `mobileorg.org` at the root, push overwrote pending captures and added a link to that file in the index. Root-level source files named `index.org` or `agendas.org` also produced duplicate checksum rows for their respective paths. We recommend blocking writes to a staging area with such collisions and asking the user to check the configuration.
+### Name collisions
+
+**Observed** — A root-level source named `mobileorg.org` overwrote pending captures on push. The index linked to that file. Sources named `index.org` or `agendas.org` at the root also produced duplicate checksum rows for those paths.
+
+**Recommendation** — Reserve the configured index path, `agendas.org`, `checksums.dat`, and `mobileorg.org`. If a source path collides, block writes and ask the user to check the configuration.
 
 ### Index
 
@@ -89,24 +94,55 @@ These operations can happen at different times as long as both sides use the sam
 * [[file:tasks.org][tasks.org]]
 ```
 
-- **Observed** — The target after `file:` identifies the file to fetch. The description supplies the display text. The index listed `tasks.org` and `sub/tasks.org` separately. It preserved the two consecutive spaces in `sub/two  spaces.org` and the literal symbols in `sub/a#b%20c.org`. Even with the index at `dir/start.org`, `file:tasks.org` referred to `tasks.org` at the staging root. A push with no files or views produced a valid index with zero links.
-- **Recommendation** — Store the staging root and relative index path separately. Resolve targets against the root. For WebDAV, encode each path segment when constructing the URL. A literal `%20` in a filename becomes `%2520` in the URL. [Org's link format](https://orgmode.org/manual/Link-Format.html) requires escaping square brackets, yet the test index contained a literal `x[y].org`. Report ambiguous links and skip fetching them.
+**Observed** — The `file:` target identified the file. The description supplied the display text.
+
+| Input | Index behavior |
+| --- | --- |
+| `tasks.org` and `sub/tasks.org` | Separate links. |
+| `sub/two  spaces.org` and `sub/a#b%20c.org` | Preserved both spaces and all literal symbols. |
+| Index at `dir/start.org` | `file:tasks.org` still referred to `tasks.org` at the staging root. |
+| No files or views | Valid index with zero links. |
+| `x[y].org` | Literal brackets despite [Org's escaping rules](https://orgmode.org/manual/Link-Format.html). |
+
+**Recommendation** — Store the staging root and relative index path separately. Resolve targets against the root and enforce the [input constraints](../../product-specs/android-client.md#input-handling). Report ambiguous links and skip fetching them. For WebDAV, encode each path segment. A literal `%20` becomes `%2520` in the URL.
 
 ### Index choices and file-specific settings
 
-**Manual** — [Org Mobile](https://orgmode.org/manual/Org-Mobile.html) advises configuring important states and tags globally in `org-todo-keywords`, `org-tag-alist`, and `org-tag-persistent-alist`. Clients must understand the sets of TODO states and mutually exclusive tags derived from those settings. The manual also encourages support for file-specific settings.
+**Manual** — [Org Mobile](https://orgmode.org/manual/Org-Mobile.html) recommends defining important states and tags globally in `org-todo-keywords`, `org-tag-alist`, and `org-tag-persistent-alist`. Clients must understand global state sets and exclusive tag groups. File-specific support is encouraged.
 
-| Field | Meaning in Org | Observed limits of the index |
-| --- | --- | --- |
-| [TODO states](https://orgmode.org/manual/Per_002dfile-keywords.html) | `#+TODO:` and `#+SEQ_TODO:` define sequences. `#+TYP_TODO:` defines types. Treat each line separately. States after the vertical bar count as done. Without the bar, only the last state counts as done. The name in `WAIT(w@/!)` is `WAIT`. | The index included global `TODO WAIT` with done state `DONE` and local `ASK` with done state `OK`. Emacs rejected `ASK → DONE` in the file with the local definition. In another test, the index merged multiple local definitions into one line. |
-| [Tags](https://orgmode.org/manual/Setting-Tags.html) | `#+TAGS:` supplies choices. An empty declaration uses a dynamic list. At most one tag in `{ home work }` can be selected. `#+STARTUP: noptag` disables the addition of persistent tags. | The index preserved braces for a group in `org-tag-alist`. In some tests it listed members of groups from `org-tag-persistent-alist` or local `{ east west }` as independent choices. Pull accepted `:work:home:other:` despite the exclusivity rule. |
-| [Priorities](https://orgmode.org/manual/Priorities.html) | In a source file, `#+PRIORITIES: A C B` specifies highest, lowest, and default in that order. The index lists individual choices in `#+ALLPRIORITIES:`. The default for `org-mobile-allpriorities` is `A B C`. | With a numeric range of 1 to 12 and a default of 5, the index still listed `A B C`. Sending `10 → 11` for `[#10]` worked. |
+#### TODO states
 
-**Recommendation** — When the target file defines TODO states, use those definitions. Preserve case and omit selection keys and logging directives from outgoing values. Preserve existing unknown tags and switch selections within exclusive groups. If the index loses the scope of a global setting or a tag group's exclusivity, let the user supply missing configuration on the device. Defer edits whose valid values remain uncertain.
+[Per-file keywords](https://orgmode.org/manual/Per_002dfile-keywords.html) define sequences (`#+TODO:`, `#+SEQ_TODO:`) or types (`#+TYP_TODO:`). Parse each line separately. States after the vertical bar count as done. Without a bar, only the last state counts as done.
+
+**Observed** — The index listed global `TODO WAIT` with done state `DONE` and local `ASK` with done state `OK`. Emacs rejected `ASK → DONE` in the file with the local definition. Another index merged multiple local definitions into one line.
+
+**Recommendation** — Use the target file's definitions when present. Preserve case. Strip selection keys and logging directives from outgoing values. For example, send `WAIT` for `WAIT(w@/!)`.
+
+#### Tags
+
+[`#+TAGS:`](https://orgmode.org/manual/Setting-Tags.html) supplies choices. An empty declaration uses a dynamic list. Select at most one tag from `{ home work }`. `#+STARTUP: noptag` disables the addition of persistent tags.
+
+**Observed** — The index preserved braces for a group in `org-tag-alist`. It sometimes listed members of groups from `org-tag-persistent-alist` or local `{ east west }` as independent choices. Pull accepted `:work:home:other:` despite the exclusivity rule.
+
+**Recommendation** — Preserve unknown tags. Within an exclusive group, replace the previous selection when choosing another tag.
+
+#### Priorities
+
+[`#+PRIORITIES: A C B`](https://orgmode.org/manual/Priorities.html) specifies the highest, lowest, and default priorities in that order. The index lists choices in `#+ALLPRIORITIES:`. The default for `org-mobile-allpriorities` is `A B C`.
+
+**Observed** — For a range of 1 to 12 with default 5, the index still listed `A B C`. Sending `10 → 11` for `[#10]` worked.
+
+#### Incomplete settings
+
+**Recommendation** — The index can lose a global setting's scope or a tag group's exclusivity. Let users supply the missing configuration on the device. Defer edits while valid values remain uncertain.
 
 ### Source files and agendas
 
-**Org syntax** — A heading starts at the beginning of a line with one or more stars followed by whitespace. The number of stars gives the level. Parse the TODO state, priority, `COMMENT` marker, title, and trailing tags separately. The section starts just after the heading and ends immediately before the next heading of any level or at the end of the file. It can contain scheduling and deadline information, properties, and prose. See [Org Syntax](https://orgmode.org/worg/org-syntax.html).
+**[Org syntax](https://orgmode.org/worg/org-syntax.html)** — A heading starts with one or more stars at the beginning of a line, followed by whitespace. The star count gives the level. Parse the TODO state, priority, `COMMENT` marker, title, and trailing tags separately.
+
+The section runs from just after the heading to the next heading of any level or the end of the file. It can include schedules, deadlines, properties, and prose.
+
+**Manual** — By default, Emacs assigns IDs to entries referenced by agendas. With `org-mobile-force-id-on-agenda-items` set to `nil`, a unique outline path can identify an entry. See the [push notes](https://orgmode.org/manual/Pushing-to-the-mobile-application.html).
 
 **Observed** — These excerpts show the same entry in `tasks.org` and `agendas.org`. Some alignment spaces are omitted in the agenda excerpt.
 
@@ -129,15 +165,17 @@ Check the acceptance criteria.
    :END:
 ```
 
-- **Observed** — View headings contained `<after>` annotations. Entries had `<before>` annotations and an indented `ORIGINAL_ID` after the prose. The weekly agenda used level 2 for dates and level 3 for entries. The TODO list used level 2 for entries. The same ID appeared in both views. Some entries showed the planning line and only the beginning of the body.
-- **Recommendation** — Treat annotations as agenda display information. Preserve the order of dates, time grid lines, and rows without references. Read old values for edits from the staged source copy. Never use an agenda excerpt as the `body` value.
-- **Manual** — Emacs assigns IDs to entries referenced by the agenda by default. With `org-mobile-force-id-on-agenda-items` set to `nil`, a unique outline path can identify an entry. See the [notes on pushing](https://orgmode.org/manual/Pushing-to-the-mobile-application.html).
+View headings contained `<after>` annotations. Entries had `<before>` annotations and an indented `ORIGINAL_ID` after the prose. The weekly agenda used level 2 for dates and level 3 for entries. The TODO list used level 2 for entries. Both views showed the same ID. Some entries showed only the planning line and the start of the body.
+
+**Recommendation** — Treat annotations as display information. Preserve the order of dates, time grid lines, and rows without references. Take old values from the staged source copy. Never use an agenda excerpt as the `body` value.
 
 ### Records in `mobileorg.org`
 
-**Manual** — Each capture and edit event appears as a level-one entry in the inbox. Emacs annotates failed events with an error and leaves them in the inbox. A client can also request review by flagging an entry. Emacs adds the `FLAGGED` tag to the original entry. Flags and edit conflicts have separate workflows. See [Pulling from the mobile application](https://orgmode.org/manual/Pulling-from-the-mobile-application.html).
+**Manual** — Each capture and edit event becomes a level-one inbox entry. Emacs leaves failed events in the inbox with an error. A flag requests review by adding `FLAGGED` to the original. [Review flags and resolve conflicts separately](https://orgmode.org/manual/Pulling-from-the-mobile-application.html).
 
-**Public settings and observations** — The help for `org-mobile-action-alist` describes `F(action:data)` followed by a link to the entry. The `:data` part is optional. A [public example of submitted records](https://superuser.com/questions/1704651/emacs-org-mode-mobile-org-mobile-pull-issue) also informed the test. This input contains a capture, a TODO edit, and a flag with a note, in that order. The test used UTF-8, LF line endings, and a final newline.
+**Public settings** — Help for `org-mobile-action-alist` describes `F(action:data)` followed by a link. The `:data` part is optional.
+
+**Observed** — The test drew on a [public example](https://superuser.com/questions/1704651/emacs-org-mode-mobile-org-mobile-pull-issue). It sent a capture, a TODO edit, and a flag with a note. The input used UTF-8, LF line endings, and a final newline.
 
 ```org
 * TODO Print handouts :phone:
@@ -154,6 +192,23 @@ Check with the owner.
 
 The capture remained in the inbox. Emacs changed the original entry to `DONE` and added the `FLAGGED` tag and `THEFLAGGINGNOTE` property. Sending only the `F()` heading with its link also flagged the entry and left the note property empty.
 
+**Recommendation** — Use this Android output grammar for captures and ID-based flags and edits. Quoted strings are literal. Adjacent terms concatenate. `|` separates alternatives, square brackets enclose optional terms, and `LF` denotes one line feed.
+
+```text
+record  = capture | flag | edit
+capture = "* " title LF [body LF]
+flag    = "* F() " link LF [note LF]
+edit    = "* F(edit:" field ") " link LF
+          "** Old value" LF oldValue LF
+          "** New value" LF newValue LF
+          "** End of edit" LF
+link    = "[[id:" id "][" description "]]"
+```
+
+Each text value excludes its terminating `LF`. Bodies and notes may contain internal line breaks. An [absent field value](#edit-records) is an empty string followed by its `LF`.
+
+Protect capture titles and bodies against unintended events. Emacs treated both a nested `** F() [[id:test-01][Review the spec]]` and lowercase `** f()` followed by a link as flags. Apply the [outgoing record rules](../../guidelines/architecture.md#recommended-rules-for-building-outgoing-records) for validation, supported fields, and UTF-8 encoding.
+
 ## 4. Push and pull behavior
 
 **Public settings** — See the [Org variable reference](https://orgmode.org/worg/doc.html) or use `C-h v` in Emacs.
@@ -169,16 +224,23 @@ The capture remained in the inbox. Emacs changed the original entry to `DONE` an
 
 ### What happens during `org-mobile-push`
 
-The tests covered four steps in the [push procedure](https://orgmode.org/manual/Pushing-to-the-mobile-application.html).
+**Observed** — The [push procedure](https://orgmode.org/manual/Pushing-to-the-mobile-application.html) produced these results.
 
-1. **File selection** — When `org-mobile-files` contained a directory, Emacs included its immediate `.org` files. It skipped nested `.org` files and immediate `.txt` files. Removing a file from the selection or excluding it removed the file from the next index and checksum list. The previous staged copy remained.
-2. **Agenda generation and saving** — Setting `org-mobile-agendas` to `'("t")` generated the TODO list. Emacs added IDs to the originals of listed TODO entries that lacked IDs. Completed entries and ordinary headings absent from the list received no IDs. On a first push with `'custom` and no custom views, Emacs generated neither an agenda nor an agenda link. The undocumented value `nil` gave the same result. **Switching to either setting after generating an agenda left the old file and index link in place. Only the checksum row disappeared.**
-3. **Copying files** — After a staged source copy was modified or deleted, pushing again restored it from the original. Without the name collisions described in section 3, push preserved pending captures in `mobileorg.org`. Push alone left the captures outside the inbox.
-4. **Writing the index and checksums** — Emacs reported copying the files, writing the index, then writing checksums. The tests could not establish whether the update is atomic across files. Clients should allow for changes during a download.
+| Condition | Result |
+| --- | --- |
+| A directory in `org-mobile-files` | Emacs included immediate `.org` files. It skipped nested `.org` and immediate `.txt` files. |
+| File removed from selection or excluded | The next index and checksum list omitted it. The staged copy remained. |
+| `org-mobile-agendas` set to `'("t")` | Emacs generated a TODO list and added missing IDs to listed entries in the originals. Unlisted completed entries and ordinary headings received no IDs. |
+| First push with `'custom` and no custom views, or the undocumented value `nil` | No agenda file or index link. |
+| Switch to either setting after generating an agenda | **The old agenda and index link remained. Only the checksum row disappeared.** |
+| Modified or deleted staged source copy | Push restored it from the original. |
+| Pending captures without [name collisions](#name-collisions) | Captures stayed in `mobileorg.org` and outside the inbox. |
+
+Emacs reported copying files, writing the index, then writing checksums. The tests could not establish atomicity across files. Allow for changes during downloads.
 
 ### What happens during `org-mobile-pull`
 
-The table compares the [manual's pull procedure](https://orgmode.org/manual/Pulling-from-the-mobile-application.html) with the test results.
+The tests covered these cases in the [pull procedure](https://orgmode.org/manual/Pulling-from-the-mobile-application.html).
 
 | Condition | Observed behavior on Org 9.8.7 |
 | --- | --- |
@@ -190,13 +252,24 @@ The table compares the [manual's pull procedure](https://orgmode.org/manual/Pull
 
 **Manual** — [Review flagged entries](https://orgmode.org/manual/Pulling-from-the-mobile-application.html) in the dedicated Emacs agenda. Press `?` to display the entire note and press it again to remove the tag and note. Resolve failed events left in the inbox manually.
 
-**Observed** — `org-mobile-pre-push-hook` and `org-mobile-post-push-hook` ran before and after publishing. `org-mobile-pre-pull-hook` ran even on an empty pull. By the time `org-mobile-before-process-capture-hook` exposed the incoming records, the staged `mobileorg.org` was already empty. `org-mobile-post-pull-hook` ran for a pull with captures and for a pull with only conflicts. It did not run on an empty pull. A custom transfer step needs to propagate the emptied `mobileorg.org` to remote storage. See the [public hook documentation](https://orgmode.org/worg/doc.html).
+### Push and pull hooks
+
+Compare these observations with the [public hook documentation](https://orgmode.org/worg/doc.html).
+
+| Hook | Observed timing |
+| --- | --- |
+| `org-mobile-pre-push-hook` and `org-mobile-post-push-hook` | Before and after publishing, respectively. |
+| `org-mobile-pre-pull-hook` | Before pull, even with no records. |
+| `org-mobile-before-process-capture-hook` | Exposed incoming records after Emacs emptied the staged `mobileorg.org`. |
+| `org-mobile-post-pull-hook` | Ran on pulls with captures and on pulls with only conflicts. Skipped empty pulls. |
+
+**Recommendation** — A custom transfer step must propagate the emptied `mobileorg.org` to remote storage.
 
 ## 5. Checksums
 
 The [manual](https://orgmode.org/manual/Pushing-to-the-mobile-application.html) describes using `checksums.dat` for incremental downloads. The row format and digest choices below were observed in the test environment and may vary across versions.
 
-**Observed** — This `checksums.dat` came from the same push as the index in section 3. The generated files matched MD5. The staged source copies matched SHA-1 with `org-mobile-checksum-binary` set to `shasum`. **Rows in a single file can have different digest lengths.** Generated IDs and agenda dates can change the values between runs.
+**Observed** — This file came from the same push as the [index](#index). With `org-mobile-checksum-binary` set to `shasum`, generated files matched MD5 and source copies matched SHA-1. **Digest lengths can vary within one file.** Generated IDs and agenda dates can change the values between runs.
 
 ```text
 91d38bd67eed71402e4261ee7a869847  index.org
@@ -217,33 +290,68 @@ The tests varied `org-mobile-checksum-binary` and compared the results with chec
 | `sha256sum` | **First 40 digits** of SHA-256 | All 32 digits of MD5 |
 | `nil` | The first push stopped with a missing checksum command error. | Emacs generated neither the index nor the checksum file. |
 
-- **Source copies** — Digests matched the raw bytes even for an empty file, a UTF-8 byte order mark (BOM), CRLF line endings, or a missing final newline. Changing the BOM or line endings before verification changes the digest.
-- **Capture file** — The first push produced one LF byte with digest `68b329da9893e34099c7d8ad5cb9c940`. Appending records alone left `checksums.dat` unchanged. After import, the file was zero bytes with digest `d41d8cd98f00b204e9800998ecf8427e`. Pushing again restored the LF. When the pending capture was `* Note` followed by CRLF, push preserved the CRLF bytes, but the recorded digest matched MD5 of the text with LF.
-- **Encryption** — Two first pushes with identical inputs, one encrypted and one in plaintext, produced different bytes for all four Org files and identical `checksums.dat` files. A client cannot assume that hashing the raw encrypted bytes will reproduce the listed values.
+Source digests matched the raw bytes for empty files, a UTF-8 byte order mark (BOM), CRLF endings, and a missing final newline. Changing the BOM or line endings before verification changes the digest. [Encrypted files](#7-encryption) require separate treatment.
+
+#### Capture file checksums
+
+| Operation | Observed result for `mobileorg.org` |
+| --- | --- |
+| First push | One LF byte, digest `68b329da9893e34099c7d8ad5cb9c940`. |
+| Append records | `checksums.dat` stayed unchanged. |
+| Import | Zero bytes, digest `d41d8cd98f00b204e9800998ecf8427e`. |
+| Push again | Emacs restored the LF. |
+| Push with `* Note` followed by CRLF | The file retained CRLF. The recorded digest matched MD5 of the text with LF. |
 
 ### Recommended incremental download procedure for Android
 
-1. Read the index first and enumerate its links. Ignore paths that appear only in `checksums.dat`. If the index is unreadable, keep the previous snapshot. Distinguish a valid index with zero links from an empty or unrecognized file.
-2. Remove the line ending from each checksum row. Split once at the first pair of consecutive ASCII spaces. The left side is the value and the entire right side is the relative path. Preserve all spaces in the path. **Compare checksum values as opaque strings for change detection.** A 40-digit value alone cannot identify SHA-1. Reuse a complete cached file only when the sync destination, relative path, and value match the last successful download.
-3. If the checksum file is missing or a malformed row has no identifiable path, fetch every linked file again. If the affected path is known, refetch that file. A missing agenda row in an otherwise present list may indicate the stale view described in section 4. Even after refetching, mark its freshness as uncertain. Pause the update if a path occurs twice within the index or checksum list, or if a name collision from section 3 occurs.
-4. Read the index and checksum list again after downloading. Keep the previous snapshot and retry if either changed, a required file is unavailable, or a downloaded file fails verification with a known algorithm. Indicate when checksums are unavailable or the algorithm is unknown and content could not be verified. External sync can still mix files from different pushes even if both reads agree.
-5. On success, replace the file listing and cache together. Remove items missing from the new index from the listing and hold any pending operations on them for review. Always reread `mobileorg.org` before uploading. Android should never modify `checksums.dat`.
+1. **Read the index first.** Enumerate the links. A valid index can have zero links. Keep the previous snapshot if the index is unreadable, empty, or unrecognized. Ignore paths listed only in `checksums.dat`.
+2. **Parse the checksum list.** Remove each row's line ending. Split once at the first two consecutive ASCII spaces. In `value + "  " + relativePath`, preserve every space in `relativePath`. Compare values as opaque strings. A 40-digit value alone cannot identify SHA-1.
+3. **Plan the download.** Pause the entire update on a [name collision](#name-collisions). Also pause if a path repeats within the index or within the checksum list. Otherwise, apply the first matching row to each linked file.
+
+   | Condition | Action |
+   | --- | --- |
+   | The checksum file is missing, or any malformed row has no identifiable path | Fetch this file regardless of its cached checksum. |
+   | The row for this path is missing or malformed | Fetch this file again. |
+   | The cached file is complete and its destination, relative path, and checksum value all match | [Reuse the cached file](../../guidelines/architecture.md#reusing-a-cached-file). |
+   | Otherwise | Fetch this file. |
+
+   If the checksum list exists but lacks the agenda row, mark the agenda's freshness as uncertain even after refetching. The [previous agenda may still be present](#what-happens-during-org-mobile-push).
+
+4. **Verify the download.** Reread the index and checksum list. If either changed, keep the previous snapshot and retry. Do the same for missing required files or checksum mismatches under a known algorithm. Mark content as unverified when the checksum or algorithm is unknown. External sync can mix files from different pushes even if both reads agree.
+5. **Publish the snapshot.** Replace the listing and cache together. If the new index omits a file, remove it from the listing. Hold any pending operations on that file for review.
+
+Android must leave `checksums.dat` unchanged. Always [reread `mobileorg.org` before uploading](../../guidelines/architecture.md#preconditions).
 
 ## 6. Changes and conflicts
 
 ### Identifying the target
 
-The following tests used Org 9.8.7. Matching a source `ID` to an agenda `ORIGINAL_ID` and constructing a link are separate from Emacs being able to locate the original during pull.
+An agenda's `ORIGINAL_ID: test-01` matches `ID: test-01` in the source. Use `id:test-01` as the link target. A match in the snapshot cannot guarantee that Emacs will locate the original during pull.
 
-- **ID** — An agenda value of `ORIGINAL_ID: test-01` corresponds to `ID: test-01` in the original. Use `id:test-01` as the outgoing link target. A TODO edit with a stale display name succeeded when the ID matched. A missing ID caused `BAD REFERENCE`. When two entries shared an ID, Emacs silently updated the first even though the link description named the second.
-- **Search scope** — A file listed only in `org-mobile-files` produced `BAD REFERENCE` on pull in a separate process even though its unique ID appeared in the published file and agenda. The edit succeeded after adding the file to `org-agenda-files` or `org-id-extra-files`, or explicitly passing it to `org-id-update-id-locations`. See the [ID lookup settings](https://orgmode.org/worg/doc.html) and the [reproduction steps](org-mobile-verification.md#index-entries-and-edit-targets).
-- **First line** — When a heading with an ID occupied the first line of the original file, a TODO edit and a flag each failed with `Before first headline`. A heading edit had no effect despite a zero error count. The tests succeeded with a title line above the heading.
-- **Outline path (OLP)** — Existing IDs remained in use when automatic ID assignment was disabled. Entries without IDs produced references such as `olp:tasks.org:Work/Review the spec` for a nested heading and `olp:tasks.org:/Buy apples` for a top-level heading. Use the OLP directly without prepending `id:`.
-- **Path collisions** — Identical headings in `tasks.org` and `sub/tasks.org` both appeared as `olp:tasks.org:/Buy apples` in the agenda. An edit to that address changed only the root file. An explicitly supplied `olp:sub/tasks.org:/Buy apples` changed the nested file. The agenda alone could not distinguish the two entries.
+| Condition | Observed result on Org 9.8.7 |
+| --- | --- |
+| Matching ID, stale display name | The TODO edit succeeded. |
+| Missing ID | `BAD REFERENCE`. |
+| Duplicate ID | Emacs silently updated the first entry even though the description named the second. |
+| Source listed only in `org-mobile-files` | The unique ID appeared in the published file and agenda. Pull in a separate process reported `BAD REFERENCE`. |
+| Heading with ID on line 1 | A TODO edit and a flag each failed with `Before first headline`. A heading edit reported zero errors but had no effect. All succeeded with a title line above the heading. |
+
+In the [search scope test](org-mobile-verification.md#index-entries-and-edit-targets), adding the file to `org-agenda-files` or `org-id-extra-files` allowed the edit. Passing it to `org-id-update-id-locations` also worked. See the [ID lookup settings](https://orgmode.org/worg/doc.html).
+
+#### Outline paths
+
+**Observed** — Disabling automatic ID assignment preserved existing IDs. Entries without IDs used outline paths (OLPs) directly, without an `id:` prefix.
+
+- Nested heading — `olp:tasks.org:Work/Review the spec`
+- Top-level heading — `olp:tasks.org:/Buy apples`
+
+Identical headings in `tasks.org` and `sub/tasks.org` shared the second address in the agenda. An edit to that address changed only the root file. An explicit `olp:sub/tasks.org:/Buy apples` changed the nested file.
+
+**Recommendation** — Keep OLP-only targets read-only under the [first-release target checks](../../product-specs/android-client.md#flag-and-edit-targets).
 
 ### Edit records
 
-**Observed** — Each `F(edit:type)` record changes one field of one entry. The rows below are independent tests.
+**Observed** — Each `F(edit:type)` record requests a change to one field of one entry. Each row describes an independent test.
 
 | Type | Old value | New value | Outcome and constraints |
 | --- | --- | --- | --- |
@@ -253,17 +361,16 @@ The following tests used Org 9.8.7. Matching a source `ID` to an agenda `ORIGINA
 | `priority` | `A` | `B` | Omit the brackets and `#`. Using `[#A]` as the old value failed. For a heading with no explicit priority, use a blank line for the old value. Leave out the display default. |
 | `body` | Original section including properties | Updated section | **Omitting the property drawer from the new value deleted the original ID.** Verify the full range, including planning lines and properties. |
 
-**Recommendations based on the tests**
+**Recommendation** — Follow the [record grammar](#records-in-mobileorgorg) exactly. Represent an absent TODO state or tag list with a blank line after the value heading. Never publish a partial edit.
 
-- Emit the exact English headings `** Old value`, `** New value`, and `** End of edit` in the order shown in the [record example](#records-in-mobileorgorg). For an absent TODO state or tag list, put one blank line immediately after the corresponding heading. Translating the value headings into Japanese caused a failure. Omitting the new value section cleared a TODO state. Some edits took effect without the end marker, so never publish a partial record.
-- Take the old value from the source copy available when editing began. For consecutive edits to the same field, use the preceding result as the next old value. If the result is unpredictable, hold later edits until the next download.
-- Take old tags from the original heading. Adding [inherited tags](https://orgmode.org/manual/Tag-Inheritance.html), separating tags with spaces, or reordering `:work:urgent:` to `:urgent:work:` each caused a conflict.
-- Account for the effect of `F()` on tags. Sending a tag edit with the pre-flag tag list after a flag caused a conflict. Sending the tag edit before the flag allowed both to succeed. When the same ID received two flags, only the last note survived.
-- Protect both capture titles and bodies against unintended events. Emacs interpreted a nested `** F() [[id:test-01][Review the spec]]` and a lowercase `** f()` followed by a link as flags. See the [outgoing record rules](../../guidelines/architecture.md#recommended-rules-for-building-outgoing-records).
+- **Record structure** — Translating the value headings into Japanese caused a failure. Omitting the new value section cleared a TODO state. Some edits took effect without the end marker.
+- **Old value** — Use the source copy from the start of editing. Keep the original value when correcting one unsent edit. For [separate edits](../../guidelines/architecture.md#recommended-storage-and-retry-behavior), use the preceding result as the next old value. Hold later edits until the next download if that result is unpredictable.
+- **Old tags** — Copy tags from the source heading in order. Adding [inherited tags](https://orgmode.org/manual/Tag-Inheritance.html), using spaces as separators, or reordering `:work:urgent:` to `:urgent:work:` each caused a conflict.
+- **Flags and tags** — A tag edit using the pre-flag list conflicted after `F()`. Sending the tag edit first allowed both to succeed. Two flags for one ID left only the last note.
 
 ### Conflicts and retries
 
-The default value of `org-mobile-force-mobile-change` is `nil`. The tests below targeted the same ID. Conflict handling depends on the field's current, old, and new values. A file checksum alone cannot predict the result. **When the current value already matched the new value, all four tested field types accepted a mismatched old value without reporting an error.**
+These tests used the same ID and the default `org-mobile-force-mobile-change` value of `nil`. Conflicts depend on the field's current, old, and new values. A file checksum alone cannot predict the result.
 
 | Input or condition | Original and inbox after pull |
 | --- | --- |
@@ -277,7 +384,9 @@ The default value of `org-mobile-force-mobile-change` is `nil`. The tests below 
 | Send `TODO → DONE` twice for an ordinary task. | The task ended at DONE with zero errors. |
 | Send the same completion twice for `SCHEDULED: <2026-12-20 Sun +1d>`. | The date advanced to December 22 and the state returned to TODO with zero errors. See [Repeated tasks](https://orgmode.org/manual/Repeated-tasks.html). |
 
-**Observed forced changes** — Four edits to the TODO state, heading, tags, and priority each supplied an old value different from the original. See the [variable documentation](https://orgmode.org/worg/doc.html).
+#### Forced changes
+
+Each of four edits supplied an old value different from the original. The table shows how [`org-mobile-force-mobile-change`](https://orgmode.org/worg/doc.html) affected the results.
 
 | `org-mobile-force-mobile-change` | Changes applied | Errors |
 | --- | --- | --- |
@@ -290,5 +399,8 @@ Even with forced changes, missing IDs and undefined TODO states caused errors. E
 
 ## 7. Encryption
 
-- **Manual** — Encryption requires OpenSSL on the Emacs side and the same password on both sides. Filenames remain visible. The body of the [staging area instructions](https://orgmode.org/manual/Setting-up-the-staging-area.html) says to set the password in `org-mobile-use-encryption`, while the footnote refers to `org-mobile-encryption-password`.
-- **Public settings and observations** — The [variable reference](https://orgmode.org/worg/doc.html) identifies `org-mobile-use-encryption` as the switch and `org-mobile-encryption-password` as the AES-256 password. With the switch set to `t` and a test password configured, push encrypted the index and `mobileorg.org` as well as the other Org files. `checksums.dat` remained plaintext. Android encryption compatibility remains untested.
+**Manual** — Emacs requires OpenSSL. Both sides need the same password. Filenames remain visible. The [staging instructions](https://orgmode.org/manual/Setting-up-the-staging-area.html) name `org-mobile-use-encryption` for the password, while the footnote names `org-mobile-encryption-password`.
+
+**Public settings** — The [variable reference](https://orgmode.org/worg/doc.html) identifies `org-mobile-use-encryption` as the switch and `org-mobile-encryption-password` as the AES-256 password.
+
+**Observed** — The test compared two first pushes with identical inputs. With the switch set to `t` and a test password, Emacs encrypted all four Org files, including the index and `mobileorg.org`. The Org files differed from the plaintext run. Both runs produced identical plaintext `checksums.dat` files. Hashing the encrypted bytes may not reproduce those values. Android encryption compatibility remains untested.
