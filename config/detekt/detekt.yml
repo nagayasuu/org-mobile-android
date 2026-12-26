@@ -1,0 +1,12 @@
+complexity:
+  LongMethod:
+    active: true
+    allowedLines: 24
+
+style:
+  MaxLineLength:
+    active: true
+    maxLineLength: 80
+    excludePackageStatements: true
+    excludeImportStatements: true
+    excludeCommentStatements: false
