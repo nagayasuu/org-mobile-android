@@ -1,4 +1,8 @@
 complexity:
+  CyclomaticComplexMethod:
+    active: true
+    allowedComplexity: 7
+
   LongMethod:
     active: true
     allowedLines: 24
