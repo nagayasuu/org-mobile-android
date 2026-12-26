@@ -19,10 +19,17 @@ Install Android SDK Platform 37.1. Gradle requests JDK 25 for its daemon. Keep t
 | `./gradlew :app:testDebugUnitTest` | Run local JVM tests. |
 | `./gradlew :app:createDebugUnitTestCoverageReport` | Run JVM tests and generate JaCoCo HTML and XML reports. |
 | `./gradlew :app:connectedDebugAndroidTest` | Run instrumented tests on a connected device or emulator. |
-| `./gradlew :app:detekt` | Check Kotlin source and tests against `config/detekt/detekt.yml`. |
+| `./gradlew :app:detekt` | Check all Kotlin source and tests using detekt defaults and `config/detekt/detekt.yml`. |
+| `./gradlew :app:detektDebug :app:detektDebugUnitTest :app:detektDebugAndroidTest` | Run rules that require type resolution on the debug app, JVM tests, and instrumented tests. |
 | `./gradlew :app:lintDebug` | Run Android Lint and review findings in `app/build/reports/lint-results-debug.html`. |
 
 Add the Android SDK's `platform-tools` directory to your `PATH` before using `adb`. After installation, launch the app with `adb shell am start -n com.nagayasuu.orgmobile/.MainActivity`.
+
+## Static Analysis
+
+- Fix the cause of each finding. Preserve behavior and keep related logic together when reducing complexity. Do not split functions solely to meet a line limit.
+- Do not disable rules, raise thresholds, or add baseline entries solely to pass checks. When a suppression is justified, use the narrowest scope and explain why in a nearby comment. Never suppress `GlobalCoroutineUsage` or `SuspendFunSwallowedCancellation`.
+- Before completing implementation, run both detekt commands above, Android Lint, and all relevant tests. Report any checks that could not run and why.
 
 ## Coding Style and Naming
 
@@ -80,7 +87,7 @@ Use TDD for features and bug fixes.
 2. **Green** — Write just enough code to pass.
 3. **Refactor** — Improve the code while keeping tests green. Run `./gradlew :app:detekt` and resolve violations before finishing each refactoring.
 
-Run all relevant tests and Android Lint before completing implementation.
+Do not skip tests or weaken assertions to make a build pass. When a requirement changes, update the expected behavior in the test and explain the change.
 
 Use JUnit 4 for pure Kotlin tests in `app/src/test/java/`. Use AndroidJUnit4 in `app/src/androidTest/java/`, with Compose UI testing or Espresso as needed. Mirror production packages, suffix test classes with `Test`, and describe behavior in method names like `addition_isCorrect`. No coverage threshold is configured.
 
