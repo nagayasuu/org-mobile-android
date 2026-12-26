@@ -17,6 +17,7 @@ Install Android SDK Platform 37.1. Gradle requests JDK 25 for its daemon. Keep t
 | `./gradlew :app:assembleDebug` | Build `app/build/outputs/apk/debug/app-debug.apk`. |
 | `./gradlew :app:installDebug` | Install the debug app on a connected device or emulator running API 35 or higher. |
 | `./gradlew :app:testDebugUnitTest` | Run local JVM tests. |
+| `./gradlew :app:createDebugUnitTestCoverageReport` | Run JVM tests and generate JaCoCo HTML and XML reports. |
 | `./gradlew :app:connectedDebugAndroidTest` | Run instrumented tests on a connected device or emulator. |
 | `./gradlew :app:detekt` | Check Kotlin source and tests against `config/detekt/detekt.yml`. |
 | `./gradlew :app:lintDebug` | Run Android Lint and review findings in `app/build/reports/lint-results-debug.html`. |
@@ -26,6 +27,50 @@ Add the Android SDK's `platform-tools` directory to your `PATH` before using `ad
 ## Coding Style and Naming
 
 Follow official Kotlin style (`gradle.properties`). Use four-space indentation, PascalCase for classes and UI composables, and camelCase for other functions and variables. Accept `modifier: Modifier = Modifier` in reusable UI composables. Wrap previews in `OrgMobileTheme`. Use lowercase resource filenames with underscores, such as `ic_launcher_foreground.xml`.
+
+## Command-Query Separation (CQS)
+
+- Separate commands and queries in application APIs. Commands change observable state and return `Unit`. Queries return data without changing observable state.
+- Keep getters and `Flow` collection free of writes and sync requests. Expose screen state through read-only `StateFlow` and handle user actions with `Unit`-returning functions.
+- Keep checks and updates that must be atomic together inside one command.
+
+See the [CQS examples](docs/references/android-architecture.md#command-query-separation-cqs) for repository and ViewModel APIs.
+
+## Functional Core, Imperative Shell
+
+- Use pure Kotlin functions for Org parsing, validation, formatting, sync planning, conflict detection, and retry decisions. Given the same inputs, they must return the same results without side effects.
+- Keep dependencies pointing from the shell to the core. Repositories gather inputs, call the core with immutable values, and carry out its decisions.
+- Keep Android APIs, storage, networking, clock reads, and UUID generation in the shell. Pass timestamps and IDs to the core as values when needed.
+- Test core decisions with JUnit 4 using inputs and expected outputs. Use fakes to verify how the shell handles I/O and failures.
+
+See the [sync examples](docs/references/android-architecture.md#functional-core-imperative-shell) for the boundary between decisions and execution.
+
+## High Cohesion and Loose Coupling
+
+- Group code by responsibility and by the rules that cause it to change. Keep related behavior together and avoid catch-all utility files.
+- Keep public APIs small and implementation details private. Introduce narrow interfaces where implementations vary or tests need a fake.
+- When splitting a component, review both its callers and its dependencies. Keep the split only if it clarifies responsibilities without forcing callers to coordinate internal steps.
+- Avoid circular dependencies between packages and between repositories.
+
+See the [package boundaries and examples](docs/references/android-architecture.md#high-cohesion-and-loose-coupling).
+
+## Connascence
+
+- Ask what other code must change to keep a change correct. Keep strong dependencies local and limit how many callers must understand them.
+- Prefer explicit names and types across boundaries. Use named arguments for easily confused parameters and domain types or enums for distinct meanings.
+- Keep protocol formats and shared algorithms in one place so callers do not duplicate their rules.
+- Encapsulate required execution order in a single operation. Coordinate concurrent work on the same resource through a shared owner.
+- Publish related state atomically or define how to recover after an interrupted update.
+
+See the [connascence examples](docs/references/android-architecture.md#connascence) for API design and sync behavior.
+
+## Architecture Fitness Functions
+
+- Keep production packages free of direct and indirect dependency cycles, including cycles through the application root package.
+- Run `./gradlew :app:testDebugUnitTest` to check the rule locally. Pull request CI runs the same task.
+- Keep test fixtures outside the analysis and verify that the test imports production classes. When package boundaries change, resolve cycles by moving shared responsibilities or extracting a contract.
+
+See the [architecture fitness function](docs/references/android-architecture.md#architecture-fitness-functions) for coverage and an example.
 
 ## Test-Driven Development (TDD)
 
@@ -38,6 +83,30 @@ Use TDD for features and bug fixes.
 Run all relevant tests and Android Lint before completing implementation.
 
 Use JUnit 4 for pure Kotlin tests in `app/src/test/java/`. Use AndroidJUnit4 in `app/src/androidTest/java/`, with Compose UI testing or Espresso as needed. Mirror production packages, suffix test classes with `Test`, and describe behavior in method names like `addition_isCorrect`. No coverage threshold is configured.
+
+## Arrange-Act-Assert (AAA)
+
+- **Arrange** the inputs, initial state, and test doubles. Extract repetitive setup into helpers while keeping the conditions that determine the outcome visible in the test.
+- **Act** by exercising the behavior under test. Keep this step short and focused.
+- **Assert** the expected return value or observable effects.
+- Separate phases with one blank line. Avoid extra blank lines within a phase and redundant phase labels. Omit separators when a short test is already clear.
+
+See the [AAA examples](docs/references/android-architecture.md#arrange-act-assert-aaa) for testing pure functions and repository commands.
+
+## Code Coverage
+
+- Use line and branch coverage to find untested behavior. Keep CI free of minimum coverage thresholds.
+- Prioritize assertions about data integrity, conflicts, and recovery from sync failures. Avoid tests written solely to raise percentages.
+- Before refactoring code with gaps in its tests, capture the current behavior in tests and verify they pass before and after the change.
+
+See [JVM coverage](docs/references/android-architecture.md#jvm-coverage) for report locations and review guidance.
+
+## App Versioning
+
+- Set `versionName` in `app/build.gradle.kts` to `MAJOR.MINOR.PATCH`. Assess changes against the [release compatibility contract](docs/references/org-mobile.md#release-compatibility-contract) since the previous release.
+- During initial development (`0.y.z`), increment MINOR for new features or breaking changes and PATCH for compatible fixes. From `1.0.0` onward, increment MAJOR for breaking changes, MINOR for compatible features, and PATCH for compatible fixes. Use the highest applicable change and reset lower components to zero.
+- Increment `versionCode` independently for each new distributed build. Use the next integer above the highest code already distributed.
+- Record user-visible changes under [Unreleased](CHANGELOG.md#unreleased). Explain breaking changes and any migration steps. At release, move those entries under the version and date and retain an empty Unreleased section. Changes limited to tests, developer documentation, or internal refactoring need no version bump.
 
 ## Commits and Pull Requests
 

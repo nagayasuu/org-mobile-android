@@ -1,5 +1,6 @@
 [versions]
 agp = "9.5.3"
+archunit = "1.5.1"
 detekt = "2.0.0-alpha.8"
 coreKtx = "1.20.0"
 junit = "4.13.2"
@@ -11,6 +12,7 @@ kotlin = "2.5.0"
 composeBom = "2026.12.00"
 
 [libraries]
+archunit = { group = "com.tngtech.archunit", name = "archunit", version.ref = "archunit" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
