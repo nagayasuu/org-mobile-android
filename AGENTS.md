@@ -43,3 +43,6 @@ Use JUnit 4 for pure Kotlin tests in `app/src/test/java/`. Use AndroidJUnit4 in 
 Use short, imperative commit subjects. Recent merged commits include a PR number, as in `Initialize Android project (#1)`.
 
 The repository has no PR template. A useful PR description explains what changed and why, links related issues, and lists the checks you ran. Include screenshots for visible UI changes.
+
+After a pull request is merged, delete its working branch from the remote and
+the local repository.
