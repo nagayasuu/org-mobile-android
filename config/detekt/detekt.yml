@@ -1,3 +1,7 @@
+config:
+  validation: true
+  warningsAsErrors: true
+
 complexity:
   CyclomaticComplexMethod:
     active: true
@@ -7,10 +11,47 @@ complexity:
     active: true
     allowedLines: 24
 
+  LongParameterList:
+    ignoreDefaultParameters: true
+
+coroutines:
+  CoroutineLaunchedInTestWithoutRunTest:
+    active: true
+
+  GlobalCoroutineUsage:
+    active: true
+
+  SuspendFunSwallowedCancellation:
+    active: true
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated:
+      - Composable
+
+potential-bugs:
+  ElseCaseInsteadOfExhaustiveWhen:
+    active: true
+
+  UnnamedParameterUse:
+    active: true
+
 style:
+  DataClassShouldBeImmutable:
+    active: true
+
+  ForbiddenSuppress:
+    active: true
+    rules:
+      - GlobalCoroutineUsage
+      - SuspendFunSwallowedCancellation
+
   MaxLineLength:
     active: true
     maxLineLength: 80
     excludePackageStatements: true
     excludeImportStatements: true
     excludeCommentStatements: false
+
+  ReturnCount:
+    excludeGuardClauses: true

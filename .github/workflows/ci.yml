@@ -32,6 +32,7 @@ jobs:
         run: >-
           ./gradlew --continue :app:assembleDebug :app:testDebugUnitTest
           :app:createDebugUnitTestCoverageReport :app:lintDebug :app:detekt
+          :app:detektDebug :app:detektDebugUnitTest :app:detektDebugAndroidTest
           :app:assembleDebugAndroidTest
 
       - name: Summarize JVM coverage
