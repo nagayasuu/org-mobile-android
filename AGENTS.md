@@ -7,6 +7,7 @@ Org Mobile is an Android client for the Emacs Org Mobile protocol. The repositor
 - Start in `app/src/main/java/com/nagayasuu/orgmobile/MainActivity.kt` for the Compose UI. The adjacent `ui/theme/` package defines the Material 3 theme, colors, and typography.
 - Keep strings, drawables, and launcher icons in `app/src/main/res/`. Declare Android components in `app/src/main/AndroidManifest.xml`.
 - Manage dependency versions in `gradle/libs.versions.toml` and reference their aliases in `app/build.gradle.kts`.
+- Check the [package dependency table](docs/references/android-architecture.md#package-dependencies) before placing code or adding dependencies. Keep UI access to application data behind repository APIs.
 
 ## Build, Run, and Check
 
@@ -48,6 +49,7 @@ See the [CQS examples](docs/references/android-architecture.md#command-query-sep
 - Use pure Kotlin functions for Org parsing, validation, formatting, sync planning, conflict detection, and retry decisions. Given the same inputs, they must return the same results without side effects.
 - Keep dependencies pointing from the shell to the core. Repositories gather inputs, call the core with immutable values, and carry out its decisions.
 - Keep Android APIs, storage, networking, clock reads, and UUID generation in the shell. Pass timestamps and IDs to the core as values when needed.
+- Define [who owns each coroutine](docs/references/android-architecture.md#coroutine-ownership-and-main-safety) and how long it should run. Keep repository calls main-safe and propagate cancellation.
 - Test core decisions with JUnit 4 using inputs and expected outputs. Use fakes to verify how the shell handles I/O and failures.
 
 See the [sync examples](docs/references/android-architecture.md#functional-core-imperative-shell) for the boundary between decisions and execution.
@@ -76,12 +78,15 @@ See the [connascence examples](docs/references/android-architecture.md#connascen
 - Keep production packages free of direct and indirect dependency cycles, including cycles through the application root package.
 - Run `./gradlew :app:testDebugUnitTest` to check the rule locally. Pull request CI runs the same task.
 - Keep test fixtures outside the analysis and verify that the test imports production classes. When package boundaries change, resolve cycles by moving shared responsibilities or extracting a contract.
+- When introducing a package, review the [planned checks](docs/references/android-architecture.md#planned-checks). Add applicable checks with the first production classes they cover. Update the dependency table and tests together when a boundary changes.
 
 See the [architecture fitness function](docs/references/android-architecture.md#architecture-fitness-functions) for coverage and an example.
 
 ## Test-Driven Development (TDD)
 
 Use TDD for features and bug fixes.
+
+Derive expected outcomes from the [Org Mobile acceptance criteria](docs/references/org-mobile.md#acceptance-criteria-by-feature). Follow the [Android testing strategy](docs/references/android-testing.md) for test placement and recovery scenarios. For persistence and sync changes, test interruption and recovery, including what survives a restart and whether a retry could duplicate a write. Use [virtual time and controlled flows](docs/references/android-testing.md#coroutines-and-flows) for asynchronous unit tests.
 
 1. **Red** — Write a test first. Verify it fails for the expected reason.
 2. **Green** — Write just enough code to pass.
