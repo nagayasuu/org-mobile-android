@@ -1,6 +1,16 @@
 # Android testing strategy
 
-Use the [feature acceptance criteria](org-mobile.md#acceptance-criteria-by-feature) to decide what a test must prove. The scenarios below guide future implementation. They do not describe current test coverage. Follow the [recommended sequence](org-mobile.md#recommended-test-sequence) and write a failing test for each behavior before implementing it.
+Use the [feature acceptance criteria](../product-specs/android-client.md#acceptance-criteria-by-feature) to decide what a test must prove. The scenarios below guide future implementation. They do not describe current test coverage. Follow the [recommended sequence](#recommended-test-sequence) and write a failing test for each behavior before implementing it.
+
+## Test-driven development
+
+1. **Red** — Write a test first. Verify it fails for the expected reason.
+2. **Green** — Write just enough code to pass.
+3. **Refactor** — Improve the code while keeping tests green. Run `./gradlew :app:detekt` and resolve violations before finishing each refactoring.
+
+Do not skip tests or weaken assertions to make a build pass. When a requirement changes, update the expected behavior in the test and explain the change.
+
+Use JUnit 4 for pure Kotlin tests in `app/src/test/java/`. Use AndroidJUnit4 in `app/src/androidTest/java/`, with Compose UI testing or Espresso as needed. Mirror production packages, suffix test classes with `Test`, and describe behavior in method names like `addition_isCorrect`. No coverage threshold is configured.
 
 ## Where to test
 
@@ -15,7 +25,18 @@ Use the [feature acceptance criteria](org-mobile.md#acceptance-criteria-by-featu
 
 Use real core functions and representative files. Prefer [controllable fakes](https://developer.android.com/training/testing/fundamentals/test-doubles) for I/O failures. A fake staging destination can save the bytes and then lose the response. Use a mock when a specific interaction is the behavior under test and the result is otherwise hard to observe. Verify provider capabilities separately with the actual provider before enabling writes.
 
-Run JVM tests with `./gradlew :app:testDebugUnitTest` and device tests with `./gradlew :app:connectedDebugAndroidTest`. See the [AAA examples](android-architecture.md#arrange-act-assert-aaa) and [JVM coverage guidance](android-architecture.md#jvm-coverage).
+Run JVM tests with `./gradlew :app:testDebugUnitTest` and device tests with `./gradlew :app:connectedDebugAndroidTest`. See the [AAA examples](#arrange-act-assert-aaa) and [JVM coverage guidance](#jvm-coverage).
+
+## Recommended test sequence
+
+| Stage | Checks |
+| --- | --- |
+| 1. Reading | Parse the index, multiple TODO sequences, paths containing spaces and Japanese characters, and mixed checksum formats. Navigate from an agenda entry with a unique ID to its staged source copy. Open the previous snapshot offline. |
+| 2. Capture | Retain drafts through restarts. Preserve existing staged records. Verify each capture appears exactly once in the inbox after pull. Avoid duplicate uploads after connection loss. |
+| 3. Flags and edits | Round-trip an ID-based flag and TODO edit. Test stale old values, missing IDs, duplicate IDs, and the same item in multiple views. Then check tags, priorities, and heading edits. |
+| 4. Broader compatibility | Test multiple Org versions, outline paths, body and date edits, encryption, and conflicts between devices separately. |
+
+Use JUnit 4 for pure Kotlin tests of parsing and record generation. Use AndroidJUnit4 for folder selection, permissions, and display after restart. The [Emacs verification results](../references/org/org-mobile-verification.md) cover local file exchange with Emacs. Android devices, sync providers, and WebDAV servers have yet to be tested.
 
 ## Coroutines and flows
 
@@ -29,7 +50,7 @@ Run JVM tests with `./gradlew :app:testDebugUnitTest` and device tests with `./g
 
 ### Reading
 
-Follow the [incremental download procedure](org-mobile.md#recommended-incremental-download-procedure-for-android). Exercise these cases before adding uploads.
+Follow the [incremental download procedure](../references/org/org-mobile.md#recommended-incremental-download-procedure-for-android). Exercise these cases before adding uploads.
 
 | Scenario | Expected result |
 | --- | --- |
@@ -41,7 +62,7 @@ Follow the [incremental download procedure](org-mobile.md#recommended-incrementa
 
 ### Capture and sync
 
-Check [outgoing records](org-mobile.md#recommended-rules-for-building-outgoing-records) and [retry behavior](org-mobile.md#recommended-storage-and-retry-behavior) separately. Assert both the local record state and the bytes written to staging.
+Check [outgoing records](architecture.md#recommended-rules-for-building-outgoing-records) and [retry behavior](architecture.md#recommended-storage-and-retry-behavior) separately. Assert both the local record state and the bytes written to staging.
 
 | Scenario | Expected result |
 | --- | --- |
@@ -57,7 +78,7 @@ Check [outgoing records](org-mobile.md#recommended-rules-for-building-outgoing-r
 
 - Test missing, unresolved, duplicate and outline-only IDs, plus first-line headings. Check the read-only explanation. For an otherwise eligible unique ID, verify the generated target and original field value.
 - Cover multiple TODO sequences, exclusive tag groups and preservation of FLAGGED. If the target disappears or its field changes before upload, retain the edit for review.
-- Preserve the first old value across corrections to an unsent field and the order of repeated completions. Use the [Emacs round trip](org-mobile-verification.md#round-trip) to check the imported result, including exactly one inbox entry per capture. A successful staging write alone cannot establish that result.
+- Preserve the first old value across corrections to an unsent field and the order of repeated completions. Use the [Emacs round trip](../references/org/org-mobile-verification.md#round-trip) to check the imported result, including exactly one inbox entry per capture. A successful staging write alone cannot establish that result.
 
 ## Restoration and folder access
 
@@ -70,3 +91,65 @@ Check [outgoing records](org-mobile.md#recommended-rules-for-building-outgoing-r
 | Read-only access, revoked grant or inaccessible moved folder | Allow reading when possible, block unsafe writes and retain pending records. Request reselection when access is lost. Verify the destination again before resuming after access returns. |
 
 Report device, provider and Emacs checks separately when they require manual setup. The JVM suite and ordinary emulator run do not establish compatibility with every sync provider.
+
+## Arrange-Act-Assert (AAA)
+
+- **Arrange** the inputs, initial state, and test doubles. Extract repetitive setup into helpers while keeping the conditions that determine the outcome visible in the test.
+- **Act** by exercising the behavior under test. Keep this step short and focused.
+- **Assert** the expected return value or observable effects.
+- Separate phases with one blank line. Avoid extra blank lines within a phase and redundant phase labels. Omit separators when a short test is already clear.
+
+For a pure function, check the returned value. In this example, the destination, path, and checksum all match. Only the incomplete download prevents reuse.
+
+```kotlin
+@Test
+fun incompleteFile_requiresDownload() {
+    val cached = CachedFile(
+        destination = DestinationId("work"),
+        path = "tasks.org",
+        checksum = "abc",
+        isComplete = false,
+    )
+
+    val reusable = canReuse(cached, cached.destination, cached.path, cached.checksum)
+
+    assertFalse(reusable)
+}
+```
+
+For a repository command, check what happened to the stored data. This example uses a proposed test fixture that starts with a saved snapshot and stages two changed files. The first download succeeds, so the test can catch a partial update when the second fails.
+
+```kotlin
+@Test
+fun secondDownloadFails_preservesSavedFiles() = runTest {
+    val fixture = refreshFixture(changedFiles = listOf("tasks.org", "notes.org"))
+    fixture.staging.failOnDownload(number = 2)
+    val before = fixture.local.readFilesByPath()
+
+    val failure = try {
+        fixture.repository.refresh()
+        null
+    } catch (error: IOException) {
+        error
+    }
+
+    assertNotNull(failure)
+    assertEquals(before, fixture.local.readFilesByPath())
+}
+```
+
+Here, `readFilesByPath()` returns an independent copy of the saved paths and their text contents. Comparing both catches changes to either the listing or an individual file.
+
+For Compose tests, arrange the screen state and callbacks, perform a user action, then check the visible result or callback. For example, tap **Refresh** and verify that the screen requests exactly one refresh.
+
+## JVM coverage
+
+- Use line and branch coverage to find untested behavior. Keep CI free of minimum coverage thresholds.
+- Prioritize assertions about data integrity, conflicts, and recovery from sync failures. Avoid tests written solely to raise percentages.
+- Before refactoring code with gaps in its tests, capture the current behavior in tests and verify they pass before and after the change.
+
+Run `./gradlew :app:createDebugUnitTestCoverageReport` and open `app/build/reports/coverage/test/debug/index.html`. Pull request CI reads the totals from `report.xml` in the same directory and displays line and branch coverage in the GitHub Actions job summary. Download the `android-reports` artifact within seven days for the HTML and XML reports.
+
+These figures cover debug JVM tests only. Instrumented tests run separately. A missing counter or a metric with no measurable items appears as `N/A`. A result of 0% means the report includes measurable items and the tests exercised none of them. CI checks that the reports are generated and applies no minimum percentage.
+
+Use the HTML report to find untested decisions in changed code. For example, if the successful download path runs but the failure branch remains uncovered, simulate a failure on the second file and assert that both the previous listing and file contents survive. Even a covered branch needs an assertion that detects an incorrect result.
