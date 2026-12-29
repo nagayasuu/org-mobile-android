@@ -13,11 +13,11 @@ Apply every row that matches the change.
 
 | Change | Before implementation | Verification |
 | --- | --- | --- |
-| Feature or bug fix | Write a test and confirm it fails for the expected reason. | Complete the [TDD cycle](testing.md#test-driven-development). |
-| Refactoring | Cover any untested behavior that must stay the same. Confirm the tests pass. | Keep tests passing. Run `./gradlew :app:detekt` and resolve findings before finishing each refactoring. |
+| Feature or bug fix | Start with the red step of [TDD](testing.md#test-driven-development). | Complete the TDD cycle. |
+| Refactoring | Follow the [test preparation for refactoring](testing.md#test-driven-development). | Keep tests passing. Run `./gradlew :app:detekt` and resolve findings before finishing each refactoring. |
 | Persistence or sync | Identify where each operation can be interrupted. | [Interrupt the operation](testing.md#compatibility-and-recovery-scenarios). Verify recovery after restart and check for duplicate writes on retry. |
 
-Before completing implementation, run the [required checks](../../AGENTS.md#required-checks) with the [Gradle commands](../../AGENTS.md#build-run-and-check). Resolve findings and report which checks could not run and why.
+Before completing implementation, follow the [required checks](../../AGENTS.md#required-checks).
 
 Review the diff against the acceptance criteria. For user-visible changes, apply the [versioning and changelog rules](../../AGENTS.md#app-versioning).
 

@@ -49,11 +49,11 @@ Reusable UI composables must accept `modifier: Modifier = Modifier`. Wrap previe
 
 ## Development Workflow
 
-Follow the [development workflow](docs/guidelines/development-workflow.md) through PR cleanup.
+Follow the [development workflow](docs/guidelines/development-workflow.md).
 
 - Use the [Android acceptance criteria](docs/product-specs/android-client.md#acceptance-criteria-by-feature) to define expected behavior. For interoperability, check the [protocol](docs/references/org/org-mobile.md) and [Emacs verification procedures](docs/references/org/org-mobile-verification.md).
-- Use [TDD](docs/guidelines/testing.md#test-driven-development) for features and fixes. Confirm the expected failure first. Keep tests passing during refactoring. Run `./gradlew :app:detekt` and resolve findings before finishing each refactoring.
-- Follow the [testing strategy](docs/guidelines/testing.md) for test placement, Arrange-Act-Assert, virtual time, and coverage. For persistence and sync, test interruption, recovery after restart, and duplicate-write prevention.
+- Use [TDD](docs/guidelines/testing.md#test-driven-development) for features and fixes. Follow the [verification workflow](docs/guidelines/development-workflow.md#implement-and-verify) for each applicable change.
+- Follow the [testing strategy](docs/guidelines/testing.md) for test placement, Arrange-Act-Assert, virtual time, and coverage. For persistence and sync, use the [compatibility and recovery scenarios](docs/guidelines/testing.md#compatibility-and-recovery-scenarios).
 - Finish with the [required checks](#required-checks).
 
 ## Architecture
@@ -66,9 +66,8 @@ Follow the [architecture guidelines](docs/guidelines/architecture.md). Check the
 
 ### Architecture Fitness Functions
 
-- Keep production packages free of direct and indirect cycles, including cycles through the root package. Resolve cycles by moving shared responsibilities or extracting a contract.
-- Run `./gradlew :app:testDebugUnitTest` to [check for cycles](docs/guidelines/architecture.md#architecture-fitness-functions). Pull request CI runs the same task. Review dependency directions separately.
-- Review the [planned checks](docs/guidelines/architecture.md#planned-checks) for each new package. Add applicable checks with the first classes they cover. Verify that tests import those production classes and exclude fixtures.
+- Keep production packages free of direct and indirect cycles, including cycles through the root package. Follow the [architecture checks](docs/guidelines/architecture.md#architecture-fitness-functions) for automated and manual verification.
+- Review the [planned checks](docs/guidelines/architecture.md#planned-checks) for each new package.
 - Update the dependency table and tests together when a boundary changes.
 
 ## App Versioning
@@ -88,4 +87,4 @@ Record user-visible changes under [Unreleased](CHANGELOG.md#unreleased). Explain
 
 ## Commits and Pull Requests
 
-Follow the [commit and PR guidelines](docs/guidelines/development-workflow.md#commits-and-pull-requests). After the PR merges, delete its working branch locally and remotely.
+Follow the [commit and PR guidelines](docs/guidelines/development-workflow.md#commits-and-pull-requests), including post-merge cleanup.
