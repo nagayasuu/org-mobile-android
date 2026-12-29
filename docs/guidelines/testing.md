@@ -8,7 +8,7 @@ For each new feature or bug fix, follow this cycle.
 
 1. **Red** — Write a test first. Verify it fails for the expected reason.
 2. **Green** — Write just enough code to pass.
-3. **Refactor** — Improve the code while keeping tests green. Run `./gradlew :app:detekt` and resolve violations before finishing each refactoring.
+3. **Refactor** — Improve the code while keeping tests green. Follow the [refactoring checks](development-workflow.md#implement-and-verify).
 
 When refactoring existing code, first add tests for any uncovered behavior you need to preserve. Verify that they pass before and after the refactoring.
 
@@ -114,7 +114,7 @@ Use the [Emacs round trip](../references/org/org-mobile-verification.md#round-tr
 
 ### Reading
 
-Follow the [incremental download procedure](../references/org/org-mobile.md#recommended-incremental-download-procedure-for-android). Exercise these cases before adding uploads.
+Follow the [incremental download procedure](architecture.md#incremental-download). Exercise these cases before adding uploads.
 
 | Scenario | Expected result |
 | --- | --- |

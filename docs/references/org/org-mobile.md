@@ -281,16 +281,7 @@ b8e5711d03537d2cd5ad68171159cff5133f2a48  tasks.org
 
 ### Comparing checksum results
 
-The tests varied `org-mobile-checksum-binary` and compared the results with checksums calculated independently from the staged files. The table covers plaintext UTF-8 with LF line endings.
-
-| Configured command | Source copy | Index, agenda, and `mobileorg.org` |
-| --- | --- | --- |
-| `shasum` (default in this environment) | All 40 hexadecimal digits of SHA-1 | All 32 hexadecimal digits of MD5 |
-| `md5sum` | All 32 digits of MD5 | All 32 digits of MD5 |
-| `sha256sum` | **First 40 digits** of SHA-256 | All 32 digits of MD5 |
-| `nil` | The first push stopped with a missing checksum command error. | Emacs generated neither the index nor the checksum file. |
-
-Source digests matched the raw bytes for empty files, a UTF-8 byte order mark (BOM), CRLF endings, and a missing final newline. Changing the BOM or line endings before verification changes the digest. [Encrypted files](#7-encryption) require separate treatment.
+Use the [Emacs checksum results](org-mobile-verification.md#observed-checksum-behavior) to interpret plaintext digests. A 40-digit checksum can come from different algorithms. Verify the original bytes, including any BOM and line endings. [Encrypted files](#7-encryption) require separate treatment.
 
 #### Capture file checksums
 
@@ -302,25 +293,13 @@ Source digests matched the raw bytes for empty files, a UTF-8 byte order mark (B
 | Push again | Emacs restored the LF. |
 | Push with `* Note` followed by CRLF | The file retained CRLF. The recorded digest matched MD5 of the text with LF. |
 
+### Checksum row format
+
+Remove each row's line ending and split once at the first two consecutive ASCII spaces. In `value + "  " + relativePath`, preserve every space in `relativePath`.
+
 ### Recommended incremental download procedure for Android
 
-1. **Read the index first.** Enumerate the links. A valid index can have zero links. Keep the previous snapshot if the index is unreadable, empty, or unrecognized. Ignore paths listed only in `checksums.dat`.
-2. **Parse the checksum list.** Remove each row's line ending. Split once at the first two consecutive ASCII spaces. In `value + "  " + relativePath`, preserve every space in `relativePath`. Compare values as opaque strings. A 40-digit value alone cannot identify SHA-1.
-3. **Plan the download.** Pause the entire update on a [name collision](#name-collisions). Also pause if a path repeats within the index or within the checksum list. Otherwise, apply the first matching row to each linked file.
-
-   | Condition | Action |
-   | --- | --- |
-   | The checksum file is missing, or any malformed row has no identifiable path | Fetch this file regardless of its cached checksum. |
-   | The row for this path is missing or malformed | Fetch this file again. |
-   | The cached file is complete and its destination, relative path, and checksum value all match | [Reuse the cached file](../../guidelines/architecture.md#reusing-a-cached-file). |
-   | Otherwise | Fetch this file. |
-
-   If the checksum list exists but lacks the agenda row, mark the agenda's freshness as uncertain even after refetching. The [previous agenda may still be present](#what-happens-during-org-mobile-push).
-
-4. **Verify the download.** Reread the index and checksum list. If either changed, keep the previous snapshot and retry. Do the same for missing required files or checksum mismatches under a known algorithm. Mark content as unverified when the checksum or algorithm is unknown. External sync can mix files from different pushes even if both reads agree.
-5. **Publish the snapshot.** Replace the listing and cache together. If the new index omits a file, remove it from the listing. Hold any pending operations on that file for review.
-
-Android must leave `checksums.dat` unchanged. Always [reread `mobileorg.org` before uploading](../../guidelines/architecture.md#preconditions).
+Android must leave `checksums.dat` unchanged. Follow the [incremental download procedure](../../guidelines/architecture.md#incremental-download) and the [upload preconditions](../../guidelines/architecture.md#preconditions).
 
 ## 6. Changes and conflicts
 
@@ -331,10 +310,9 @@ An agenda's `ORIGINAL_ID: test-01` matches `ID: test-01` in the source. Use `id:
 | Condition | Observed result on Org 9.8.7 |
 | --- | --- |
 | Matching ID, stale display name | The TODO edit succeeded. |
-| Missing ID | `BAD REFERENCE`. |
-| Duplicate ID | Emacs silently updated the first entry even though the description named the second. |
 | Source listed only in `org-mobile-files` | The unique ID appeared in the published file and agenda. Pull in a separate process reported `BAD REFERENCE`. |
-| Heading with ID on line 1 | A TODO edit and a flag each failed with `Before first headline`. A heading edit reported zero errors but had no effect. All succeeded with a title line above the heading. |
+
+Emacs can silently edit the wrong entry when an ID is duplicated. See the [duplicate ID test](org-mobile-verification.md#duplicate-ids) and the [missing ID and first-line heading cases](org-mobile-verification.md#additional-cases) for the results behind the [Android target checks](../../product-specs/android-client.md#flag-and-edit-targets).
 
 In the [search scope test](org-mobile-verification.md#index-entries-and-edit-targets), adding the file to `org-agenda-files` or `org-id-extra-files` allowed the edit. Passing it to `org-id-update-id-locations` also worked. See the [ID lookup settings](https://orgmode.org/worg/doc.html).
 
@@ -364,7 +342,7 @@ Identical headings in `tasks.org` and `sub/tasks.org` shared the second address 
 **Recommendation** — Follow the [record grammar](#records-in-mobileorgorg) exactly. Represent an absent TODO state or tag list with a blank line after the value heading. Never publish a partial edit.
 
 - **Record structure** — Translating the value headings into Japanese caused a failure. Omitting the new value section cleared a TODO state. Some edits took effect without the end marker.
-- **Old value** — Use the source copy from the start of editing. Keep the original value when correcting one unsent edit. For [separate edits](../../guidelines/architecture.md#recommended-storage-and-retry-behavior), use the preceding result as the next old value. Hold later edits until the next download if that result is unpredictable.
+- **Old value** — Follow the Android client's [rules for storing edits and ordering outgoing records](../../guidelines/architecture.md#recommended-storage-and-retry-behavior).
 - **Old tags** — Copy tags from the source heading in order. Adding [inherited tags](https://orgmode.org/manual/Tag-Inheritance.html), using spaces as separators, or reordering `:work:urgent:` to `:urgent:work:` each caused a conflict.
 - **Flags and tags** — A tag edit using the pre-flag list conflicted after `F()`. Sending the tag edit first allowed both to succeed. Two flags for one ID left only the last note.
 

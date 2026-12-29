@@ -165,13 +165,21 @@ ORG
 )
 ```
 
-Expect one conflict on the first pull and two advances of the repeating task on the second. The table compares the full digests of the initial `tasks.org` with their entries in `checksums.dat`.
+Expect one conflict on the first pull and two advances of the repeating task on the second.
 
-| Command | Full digest of the original file | Portion in `checksums.dat` |
-| --- | --- | --- |
-| `shasum` | `b7888848fa67f82a7674b108bb505ff4149ed625` | All 40 digits |
-| `md5sum` | `dfef0b2124a090833611b82332bbe7fe` | All 32 digits |
-| `sha256sum` | `c51fc51e2ba20a3ece1737d25cfd08aabb69d496512c3b456f408e03191d13aa` | First 40 digits |
+### Observed checksum behavior
+
+The tests varied `org-mobile-checksum-binary` and compared the results with checksums calculated independently from the staged files. The table covers plaintext UTF-8 with LF line endings.
+
+| Configured command | Full digest of the initial `tasks.org` | Source copy in `checksums.dat` | Index, agenda, and `mobileorg.org` |
+| --- | --- | --- | --- |
+| `shasum` (default in this environment) | `b7888848fa67f82a7674b108bb505ff4149ed625` | All 40 hexadecimal digits of SHA-1 | All 32 hexadecimal digits of MD5 |
+| `md5sum` | `dfef0b2124a090833611b82332bbe7fe` | All 32 digits of MD5 | All 32 digits of MD5 |
+| `sha256sum` | `c51fc51e2ba20a3ece1737d25cfd08aabb69d496512c3b456f408e03191d13aa` | **First 40 digits** of SHA-256 | All 32 digits of MD5 |
+
+With `org-mobile-checksum-binary` set to `nil`, the first push stopped with a missing checksum command error before Emacs generated the index or the checksum file.
+
+Source digests matched the raw bytes for empty files, a UTF-8 byte order mark (BOM), CRLF endings, and a missing final newline. Changing the BOM or line endings before verification changes the digest. [Encrypted files](org-mobile.md#7-encryption) require separate treatment.
 
 ## Index entries and edit targets
 
@@ -287,7 +295,7 @@ Start each case in a fresh [round trip](#round-trip) workspace. Adapt the inputs
 | Request the current value. Test `WAIT → TODO`, `old → Review the spec`, `:home: → :work:urgent:`, and `B → A` separately. | State, heading, tags, and priority stayed unchanged. Each test reported zero errors despite the incorrect old value. |
 | Change `tags` from `:work:urgent:` to `:work:home:other:`. | Emacs applied both exclusive tags `work` and `home` and the unlisted tag `other`. |
 | Address a TODO edit to `id:missing`. | The inbox contained `BAD REFERENCE`. Emacs emptied the staged file despite the failure. |
-| Remove the title and parent heading. Put `* TODO [#A] Review the spec :work:urgent:` on line 1. Reset before testing each action. | A TODO edit and a flag each left `Before first headline` in the inbox. A heading edit reported zero errors but had no effect. Resetting matters because Emacs can insert `#+LAST_MOBILE_CHANGE:` above the heading. |
+| Remove the title and parent heading. Put `* TODO [#A] Review the spec :work:urgent:` on line 1. Reset before testing each action. | A TODO edit and a flag each left `Before first headline` in the inbox. A heading edit reported zero errors but had no effect. All three actions succeeded with a title line above the heading. Resetting matters because Emacs can insert `#+LAST_MOBILE_CHANGE:` above the heading. |
 | Remove the ID, set `org-mobile-force-id-on-agenda-items` to `nil`, and push. | A TODO edit to `olp:tasks.org:Work/Review the spec` succeeded. For the nested file, the agenda emitted `olp:café list.org:/Buy apples`. Emacs could not find that heading. |
 | Use a blank line for an absent TODO state or tag list. | Adding and clearing each field worked. |
 

@@ -35,8 +35,8 @@ Identify a destination by `(staging root, account, index path)`. All three compo
 ### Refreshing the file list
 
 1. Show the previous snapshot immediately. On first use, indicate that no snapshot is available.
-2. Follow the [incremental download procedure](../references/org/org-mobile.md#recommended-incremental-download-procedure-for-android). Read the index first. Download changed files to a separate location.
-3. Publish the listing, files, and verification status together after all required checks pass. On failure, keep the previous list visible and show the error.
+2. Follow the [incremental download procedure](#incremental-download).
+3. On failure, keep the previous list visible and show the error.
 
 ### Saving a capture
 
@@ -115,7 +115,7 @@ Test core decisions with JUnit 4. Use fakes to test I/O and failure handling in 
 
 #### Reusing a cached file
 
-For [incremental downloads](../references/org/org-mobile.md#recommended-incremental-download-procedure-for-android), the repository reads the staged index and checksums plus local snapshot metadata. Rule out duplicate paths and name collisions first. Then apply this function to each linked file. Pass `null` for `checksum` when a fresh download is required.
+The [download planner](#incremental-download) uses the staged index and checksums plus local snapshot metadata. Pass `null` for `checksum` when a fresh download is required.
 
 ```kotlin
 fun canReuse(
@@ -131,8 +131,6 @@ fun canReuse(
         checksum != null &&
         cached.checksum == checksum
 ```
-
-Matching strings help detect changes. Verifying file bytes also requires knowing how Emacs computed the checksum. The repository fetches files the planner cannot reuse and verifies them where possible. Reread the index and checksum list before publication. If either changed or a check failed, keep the previous snapshot.
 
 ### High cohesion and loose coupling
 
@@ -253,6 +251,8 @@ The test imports the debug artifact containing `MainActivity` and excludes JVM t
 
 The root uses `ui.theme`. A reference from the theme to `MainActivity` would close a cycle. Pass the theme the values it needs instead. Longer cycles such as `data → sync → org → data` also fail.
 
+Resolve cycles by moving shared responsibilities or extracting a contract.
+
 Run `./gradlew :app:testDebugUnitTest` locally or inspect the same task in PR CI. Failures list the cycle and class dependencies. Review references within a package and one-way [boundary violations](#package-dependencies) manually.
 
 ### Planned checks
@@ -273,12 +273,30 @@ Bytecode checks cannot establish purity or detect all indirect writes. Review th
 
 ## Sync and storage
 
+### Incremental download
+
+1. **Read the index first.** Enumerate its links. A valid index can have zero links. Keep the previous snapshot if the index file is unreadable, empty, or unrecognized. Ignore paths listed only in `checksums.dat`.
+2. **Parse the checksum list.** Use the [checksum row format](../references/org/org-mobile.md#checksum-row-format). Compare checksum values as opaque strings for change detection.
+3. **Plan the download.** Pause the entire update on a [name collision](../references/org/org-mobile.md#name-collisions) or if a path repeats within the index or within the checksum list. Otherwise, apply the first matching row to each linked file.
+
+   | Condition | Action |
+   | --- | --- |
+   | The checksum file is missing, or any malformed row has no identifiable path | Fetch this file regardless of its cached checksum. |
+   | The row for this path is missing or malformed | Fetch this file again. |
+   | The file passes the [cache reuse check](#reusing-a-cached-file) | Reuse the cached file. |
+   | Otherwise | Fetch this file. |
+
+   If the checksum list exists but lacks the agenda row, mark the agenda's freshness as uncertain even after refetching. The [previous agenda may still be present](../references/org/org-mobile.md#what-happens-during-org-mobile-push).
+
+4. **Verify the download.** Download changed files to a separate location. Reread the index and checksum list. If either changed, a required file is missing, or a checksum computed using a known algorithm does not match, keep the previous snapshot and retry. Mark content as unverified when the checksum or algorithm is unknown. External sync can mix files from different pushes even if both reads agree.
+5. **Publish the snapshot.** Replace the listing, files, and verification status together after all required checks pass. If the new index omits a file, remove it from the listing and hold any pending operations on that file for review.
+
 ### Recommended rules for building outgoing records
 
 #### Preconditions
 
 1. Verify the [destination key](#destination-key) and reread the index. Stop if the destination changed, names collide, a read failed, or the format is unsupported.
-2. For flags and edits, [refresh the source copies](../references/org/org-mobile.md#recommended-incremental-download-procedure-for-android) and repeat the [target checks](../product-specs/android-client.md#flag-and-edit-targets). Hold the change for review if the target is no longer eligible or the source field changed since editing began.
+2. For flags and edits, [refresh the source copies](#incremental-download) and repeat the [target checks](../product-specs/android-client.md#flag-and-edit-targets). Hold the change for review if the target is no longer eligible or the source field changed since editing began.
 3. Reread `mobileorg.org`. Accept empty files, whitespace-only files, and recognized UTF-8 records. For a confirmed missing file on WebDAV, follow the [creation rules](#webdav-over-https).
 4. Defer uploads on read or decoding errors, unknown records, or incomplete edits. A failed read never counts as an empty file.
 
@@ -317,13 +335,13 @@ Serialize uploads and downloads per [destination](#destination-key). Keep local 
 | Flag or edit | Also the target entry |
 | Edit | Also the old and new field values |
 
-When correcting one unsent edit, replace only the proposed value. If a later download changes the field, show the new source value alongside the original.
+Take the old value from the staged source copy at the start of editing. When correcting one unsent edit, replace only the proposed value. If a later download changes the field, show the new source value alongside the original.
 
 Preserve [separate edits in order](../references/org/org-mobile.md#edit-records), including repeated task completions. For successive edits to one field, use each predictable result as the next old value. If the result is uncertain, hold later edits until the next download.
 
 #### Upload states
 
-Persist each transition for captures, flags, and edits.
+Persist each transition for captures, flags, and edits. Apply the [release compatibility contract](../product-specs/android-client.md#release-compatibility-contract) when migrating saved states.
 
 | Current state | Event | Next state | Required action |
 | --- | --- | --- | --- |
@@ -356,7 +374,7 @@ Check for unresolved earlier writes first. An empty `mobileorg.org` cannot prove
 
 | Observation | Action |
 | --- | --- |
-| **Outcome unknown** | Compare the saved pre-write bytes, the intended result, and a fresh copy of `mobileorg.org`. Emacs may already have imported the records. If still unclear, keep the history and ask the user to review it. Never resend automatically. |
+| **Outcome unknown** | Compare the saved pre-write bytes, the intended result, and a fresh copy of `mobileorg.org`. Emacs may already have imported the records. If still unclear, ask the user to review it and follow the [upload state table](#upload-states). |
 | Transient read failure or connection loss before writing | Keep the snapshot and unsent changes. Retry with bounded backoff. Recheck the destination before writing. |
 | Authentication failure, expired folder access, or unsupported format | Preserve local data. Resume only after resolving the issue. |
 | Conditional WebDAV write rejected with HTTP 412 | Keep changes **Unsent**. Discard only the stale payload. Reread and revalidate the latest file before rebuilding the payload. |
