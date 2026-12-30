@@ -1,0 +1,92 @@
+package com.nagayasuu.orgmobile.ui.note
+
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import com.nagayasuu.orgmobile.data.note.InMemoryNoteRepository
+import com.nagayasuu.orgmobile.ui.theme.OrgMobileTheme
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class NoteScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun searchPanelKeepsItsHeightWhenClearAppears() {
+        show(NoteViewModel(InMemoryNoteRepository()))
+        compose.onNode(hasText("All") and isSelectable())
+            .assertHeightIsEqualTo(48.dp)
+        compose.onNodeWithText("Search notes…").assertHeightIsEqualTo(48.dp)
+            .performTextInput("cafe")
+        compose.onNodeWithText("cafe").assertHeightIsEqualTo(48.dp)
+    }
+
+    @Test
+    fun listExtendsBehindSearchButLastCardCanScrollAboveIt() {
+        show(NoteViewModel(InMemoryNoteRepository()))
+        val list = compose.onNode(hasScrollToIndexAction())
+        val filters = compose.onNode(hasText("All") and isSelectable())
+        val top = filters.getUnclippedBoundsInRoot().top
+        assertTrue(list.getUnclippedBoundsInRoot().bottom > top)
+
+        list.performScrollToIndex(9)
+        val last = compose.onNodeWithText("Coffee Bean Notes")
+        assertTrue(last.getUnclippedBoundsInRoot().bottom < top)
+    }
+
+    @Test
+    fun checkItemAndUnpinFromList() {
+        show(NoteViewModel(InMemoryNoteRepository()))
+        compose.onNode(hasText("Shopping") and isSelectable())
+            .performClick()
+        val milk = compose.onNodeWithText("Low-fat milk")
+        milk.performScrollTo().performClick().assertIsOn()
+        compose.onNodeWithText("Grocery Run", useUnmergedTree = true)
+            .performClick()
+        milk.assertIsOn()
+        compose.onNodeWithContentDescription("Pin").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithContentDescription("Unpin").performClick()
+        compose.onNodeWithText("Pinned").assertDoesNotExist()
+    }
+
+    @Test
+    fun emptyLibrary() {
+        show(NoteViewModel(InMemoryNoteRepository(emptyList())))
+        compose.onNodeWithText("No notes yet").assertIsDisplayed()
+    }
+
+    @Test
+    fun searchAndReturnFromDetail() {
+        show(NoteViewModel(InMemoryNoteRepository()))
+        compose.onNodeWithText("Search notes…").performTextInput("cafe")
+        compose.onNode(hasText("Travel") and isSelectable())
+            .performClick()
+        compose.onNodeWithText("Spring Kyoto Workation").performClick()
+        compose.onNodeWithContentDescription("Pin").performClick()
+        compose.onNodeWithText("Packing & Prep").assertExists()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Search Results").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        compose.onNodeWithText("Search notes…").performTextInput("recipe")
+        compose.onNodeWithText("No matching notes found").assertIsDisplayed()
+    }
+
+    private fun show(model: NoteViewModel) {
+        compose.setContent { OrgMobileTheme { NoteScreen(model) } }
+    }
+}
