@@ -10,6 +10,6 @@
 
 - Revised the English wording in the sample notes.
 
-- Let notes scroll behind a translucent search panel with a focus outline around the search field.
+- Fade scrolling notes behind an opaque white search panel with a soft shadow, animated tag selection and a rounded search field with a focus outline.
 
 - Changed the Android version name from `1.0` to `0.1.0` to indicate initial development.

@@ -1,5 +1,7 @@
 package com.nagayasuu.orgmobile.ui.note.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,18 +37,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.nagayasuu.orgmobile.R
 
-private const val PANEL_OPACITY = 0.98f
-private const val FADE_MIDPOINT_ALPHA = 0.4f
+private const val FADE_MIDPOINT_ALPHA = 0.9f
+private const val SHADOW_ALPHA = 0.2f
+private const val STATE_CHANGE_MS = 120
 
 @Composable
 fun NoteSearchBar(
@@ -57,24 +65,48 @@ fun NoteSearchBar(
     onSelect: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val paper = MaterialTheme.colorScheme.background
-    val fade = Brush.verticalGradient(listOf(
-        paper.copy(alpha = 0f),
-        paper.copy(alpha = FADE_MIDPOINT_ALPHA),
-        paper.copy(alpha = PANEL_OPACITY),
-    ))
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(24.dp)
     Surface(
-        modifier.background(fade).navigationBarsPadding()
-            .padding(14.dp),
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = PANEL_OPACITY),
-        shadowElevation = 8.dp,
+        modifier.searchBackdrop(colors.background).navigationBarsPadding()
+            .padding(14.dp)
+            .dropShadow(
+                shape,
+                Shadow(
+                    radius = 18.dp,
+                    color = colors.onSurface.copy(alpha = SHADOW_ALPHA),
+                    offset = DpOffset(x = 0.dp, y = 8.dp),
+                ),
+            ),
+        shape = shape,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+        color = colors.surface,
     ) {
         Column(Modifier.padding(10.dp)) {
             TagFilter(tags, tag, onSelect)
             SearchField(query, onSearch)
         }
+    }
+}
+
+// Fade the list above the panel without adding space to the bottom bar.
+private fun Modifier.searchBackdrop(paper: Color) = drawWithCache {
+    val top = -size.height / 4
+    val fade = Brush.verticalGradient(
+        listOf(
+            paper.copy(alpha = 0f),
+            paper.copy(alpha = FADE_MIDPOINT_ALPHA),
+            paper,
+        ),
+        startY = top,
+        endY = size.height,
+    )
+    onDrawBehind {
+        drawRect(
+            fade,
+            topLeft = Offset(x = 0f, y = top),
+            size = size.copy(height = size.height - top),
+        )
     }
 }
 
@@ -107,13 +139,17 @@ private fun TagFilter(
 @Composable
 private fun TagLabel(label: String, selected: Boolean) {
     val colors = MaterialTheme.colorScheme
+    val background by animateColorAsState(
+        colors.primary.copy(alpha = if (selected) 1f else 0f),
+        tween(STATE_CHANGE_MS),
+    )
+    val foreground by animateColorAsState(
+        if (selected) colors.onPrimary else colors.onSurfaceVariant,
+        tween(STATE_CHANGE_MS),
+    )
     Surface(
-        color = if (selected) colors.primary else Color.Transparent,
-        contentColor = if (selected) {
-            colors.onPrimary
-        } else {
-            colors.onSurfaceVariant
-        },
+        color = background,
+        contentColor = foreground,
         shape = CircleShape,
     ) {
         Text(
@@ -154,7 +190,7 @@ private fun SearchField(query: String, onSearch: (String) -> Unit) {
 private fun Modifier.searchFieldStyle(): Modifier {
     var focused by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    val shape = CircleShape
+    val shape = MaterialTheme.shapes.large
     val outline = if (focused) colors.primary else Color.Transparent
     return onFocusChanged { focused = it.isFocused }
         .background(colors.surfaceVariant, shape)
