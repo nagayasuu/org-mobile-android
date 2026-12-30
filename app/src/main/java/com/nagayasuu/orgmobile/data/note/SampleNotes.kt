@@ -2,19 +2,20 @@ package com.nagayasuu.orgmobile.data.note
 
 private val kyoto = Note(
     id = "kyoto",
-    title = "Spring Kyoto Workation",
+    title = "Spring Workation in Kyoto",
     tags = listOf("Work", "Travel", "Ideas"),
     paragraphs = listOf(
-        "Focus on deep work at the hotel workspace in the morning, then " +
-            "spend the afternoon exploring cafes and shrines on my saved list.",
-        "On day one, grab a quick lunch at a coffee stand near Karasuma " +
-            "Oike before joining the early afternoon sync.",
-        "Check Wi-Fi speed and power outlet availability ahead of time.",
+        "Set aside mornings for deep work at the hotel. Spend the " +
+            "afternoons visiting the cafes and shrines I bookmarked.",
+        "On the first day, grab a quick lunch at a coffee stand near " +
+            "Karasuma Oike before the early afternoon meeting.",
+        "Check how fast the Wi-Fi is and whether there are " +
+            "outlets near the desks.",
     ),
     checklistTitle = "Packing & Prep",
     items = listOf(
         CheckItem(
-            id = "train", label = "Book Shinkansen via SmartEX",
+            id = "train", label = "Book Shinkansen tickets through SmartEX",
             checked = true,
         ),
         CheckItem(
@@ -25,11 +26,11 @@ private val kyoto = Note(
         CheckItem(id = "audio", label = "Noise-canceling earbuds"),
     ),
     bullets = BulletList(
-        "Places to Visit",
+        "Things to Do",
         listOf(
-            "Machiya cafe near Nijo Castle (opens 8 AM)",
-            "Evening reading by the Kamogawa River",
-            "Mame-daifuku at Demachiyanagi (for the last day)",
+            "Visit the machiya cafe near Nijo Castle (opens at 8 AM)",
+            "Spend an evening reading by the Kamo River",
+            "Pick up mame daifuku in Demachiyanagi on the last day",
         ),
     ),
 )
@@ -53,7 +54,7 @@ internal val sampleNotes = listOf(
         title = null,
         tags = listOf("Shopping"),
         paragraphs = listOf(
-            "Croissants from the corner bakery — pick up Saturday morning.",
+            "Pick up croissants from the corner bakery on Saturday morning.",
         ),
     ),
     kyoto,
@@ -62,8 +63,8 @@ internal val sampleNotes = listOf(
         title = "Weekly Sync Agenda",
         tags = listOf("Work"),
         listOf(
-            "Confirm next month's timeline and share ownership " +
-                "assignments for the new project.",
+            "Confirm next month's schedule and go over who's responsible " +
+                "for what on the new project.",
         ),
     ),
     Note(
@@ -75,7 +76,7 @@ internal val sampleNotes = listOf(
                 id = "receipts", label = "Sort expense receipts",
                 checked = true,
             ),
-            CheckItem(id = "invoice", label = "Send invoice PDF"),
+            CheckItem(id = "invoice", label = "Send the invoice as a PDF"),
         ),
     ),
     Note(
@@ -83,13 +84,13 @@ internal val sampleNotes = listOf(
         title = "Coffee Bean Notes",
         tags = listOf("Ideas"),
         listOf(
-            "Ethiopia Yirgacheffe, medium roast. Pour slowly at around " +
-                "90°C to bring out the aroma.",
+            "Ethiopian Yirgacheffe, medium roast. Use water at about 90°C " +
+                "and pour slowly to bring out the aroma.",
         ),
     ),
     Note(
         id = "packing",
-        title = "Weekend Trip Packing",
+        title = "Weekend Trip Packing List",
         tags = listOf("Travel"),
         listOf("Power bank, compact umbrella, insurance card, daily meds"),
         pinned = true,
@@ -99,7 +100,8 @@ internal val sampleNotes = listOf(
         title = "Books to Read This Month",
         tags = listOf("Ideas"),
         listOf(
-            "Two holds ready at the library. Read slowly at a weekend cafe.",
+            "Two books I reserved are ready to pick up at the library. " +
+                "Spend a few hours reading at a cafe this weekend.",
         ),
         pinned = true,
     ),

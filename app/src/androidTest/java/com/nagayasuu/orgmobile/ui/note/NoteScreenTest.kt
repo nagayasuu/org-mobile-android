@@ -76,7 +76,7 @@ class NoteScreenTest {
         compose.onNodeWithText("Search notes…").performTextInput("cafe")
         compose.onNode(hasText("Travel") and isSelectable())
             .performClick()
-        compose.onNodeWithText("Spring Kyoto Workation").performClick()
+        compose.onNodeWithText("Spring Workation in Kyoto").performClick()
         compose.onNodeWithContentDescription("Pin").performClick()
         compose.onNodeWithText("Packing & Prep").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()

@@ -9,7 +9,7 @@ import com.nagayasuu.orgmobile.ui.theme.OrgMobileTheme
 private val examples = listOf(
     Note(
         id = "kyoto",
-        title = "Spring Kyoto Workation",
+        title = "Spring Workation in Kyoto",
         tags = listOf("Work", "Travel", "Ideas"),
         paragraphs = listOf("Spend the afternoon exploring cafes."),
     ),
@@ -17,7 +17,9 @@ private val examples = listOf(
         id = "books",
         title = "Books to Read This Month",
         tags = listOf("Ideas"),
-        paragraphs = listOf("Read slowly at a weekend cafe."),
+        paragraphs = listOf(
+            "Spend a few hours reading at a cafe this weekend.",
+        ),
         pinned = true,
     ),
 )
