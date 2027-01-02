@@ -1,6 +1,7 @@
 package com.nagayasuu.orgmobile.ui.note
 
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -207,6 +209,97 @@ class NoteScreenTest {
         compose.onNodeWithContentDescription("Back").assertIsDisplayed()
         val milk = compose.onNodeWithText("Low-fat milk")
         milk.assertIsOff().performClick().assertIsOn()
+    }
+
+    @Test
+    fun unpinningAnimatesNoteBackToItsOriginalPosition() {
+        val card = showSecondNote(initiallyPinned = true)
+        val start = card.getUnclippedBoundsInRoot().top
+        compose.mainClock.autoAdvance = false
+
+        compose.onNodeWithContentDescription("Unpin").performClick()
+        compose.mainClock.advanceTimeBy(128)
+        val moving = card.getUnclippedBoundsInRoot().top
+        compose.mainClock.autoAdvance = true
+
+        val end = card.getUnclippedBoundsInRoot().top
+        assertTrue(start < moving && moving < end)
+        val first = compose.onNodeWithText("First note")
+        assertTrue(first.getUnclippedBoundsInRoot().top < end)
+    }
+
+    @Test
+    fun pinningInDetailMovesCardUpAfterClosing() {
+        checkDetailPinMovement(initiallyPinned = false)
+    }
+
+    @Test
+    fun unpinningInDetailMovesCardDownAfterClosing() {
+        checkDetailPinMovement(initiallyPinned = true)
+    }
+
+    @Test
+    fun undoingPinInDetailKeepsCardInPlace() {
+        val card = showSecondNote(initiallyPinned = false)
+        val start = card.getUnclippedBoundsInRoot().top
+        card.performClick()
+        compose.onNodeWithContentDescription("Pin").performClick()
+        compose.onNodeWithContentDescription("Unpin").performClick()
+
+        closeDetail()
+        compose.mainClock.advanceTimeBy(128)
+        assertEquals(start, card.getUnclippedBoundsInRoot().top)
+        compose.mainClock.autoAdvance = true
+        assertEquals(start, card.getUnclippedBoundsInRoot().top)
+    }
+
+    private fun checkDetailPinMovement(initiallyPinned: Boolean) {
+        val card = showSecondNote(initiallyPinned)
+        val start = card.getUnclippedBoundsInRoot().top
+        card.performClick()
+        val action = if (initiallyPinned) "Unpin" else "Pin"
+        compose.onNodeWithContentDescription(action).performClick()
+
+        closeDetail()
+        val returned = card.getUnclippedBoundsInRoot().top
+        compose.mainClock.advanceTimeBy(128)
+        val moving = card.getUnclippedBoundsInRoot().top
+        compose.mainClock.autoAdvance = true
+
+        val end = card.getUnclippedBoundsInRoot().top
+        assertEquals(start, returned)
+        if (initiallyPinned) {
+            assertTrue(start < moving && moving < end)
+        } else {
+            assertTrue(start > moving && moving > end)
+        }
+    }
+
+    private fun closeDetail() {
+        val back = compose.onNodeWithContentDescription("Back")
+        back.assertIsDisplayed()
+        compose.mainClock.autoAdvance = false
+        back.performClick()
+        val buttons = compose.onAllNodesWithContentDescription("Back")
+        compose.mainClock.advanceTimeUntil(timeoutMillis = 500) {
+            buttons.fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    private fun showSecondNote(
+        initiallyPinned: Boolean,
+    ): SemanticsNodeInteraction {
+        val notes = listOf(
+            Note(id = "first", title = "First note", tags = emptyList()),
+            Note(
+                id = "second",
+                title = "Second note",
+                tags = emptyList(),
+                pinned = initiallyPinned,
+            ),
+        )
+        show(NoteViewModel(InMemoryNoteRepository(notes)))
+        return compose.onNodeWithText("Second note")
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.nagayasuu.orgmobile.ui.note
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +25,8 @@ import com.nagayasuu.orgmobile.ui.note.components.NoteCard
 import com.nagayasuu.orgmobile.ui.note.components.NoteEmptyState
 import com.nagayasuu.orgmobile.ui.note.components.NoteSearchBar
 
+private const val PIN_DURATION_MS = 300
+
 @Composable
 internal fun NoteListScreen(
     state: NoteUiState,
@@ -31,6 +35,7 @@ internal fun NoteListScreen(
     back: () -> Unit,
     modifier: Modifier = Modifier,
     cardBounds: @Composable (String) -> Modifier = { Modifier },
+    originalPin: OriginalPinState? = null,
 ) {
     Scaffold(
         modifier.imePadding(),
@@ -44,7 +49,10 @@ internal fun NoteListScreen(
             NoteEmptyState(state.library.isEmpty(), content)
         } else {
             val content = Modifier.padding(horizontal = 8.dp)
-            NoteList(state, scroll, actions, padding, cardBounds, content)
+            NoteList(
+                state, scroll, actions, padding, cardBounds,
+                content, originalPin,
+            )
         }
     }
 }
@@ -57,6 +65,7 @@ private fun NoteList(
     padding: PaddingValues,
     cardBounds: @Composable (String) -> Modifier,
     modifier: Modifier = Modifier,
+    originalPin: OriginalPinState? = null,
 ) {
     LazyColumn(
         modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
@@ -66,23 +75,37 @@ private fun NoteList(
         state = scroll,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        state.sections().forEach { (title, notes) ->
-            item(key = title) { SectionTitle(title) }
+        state.sections(originalPin).forEach { (title, notes) ->
+            item(key = title) {
+                SectionTitle(title, Modifier.pinMovement(this))
+            }
             items(notes, key = { it.id }) { note ->
                 NoteCard(
                     note, state.query,
                     onOpen = { actions.open(note.id) },
                     onPin = { actions.togglePin(note.id) },
-                    modifier = cardBounds(note.id),
+                    modifier = cardBounds(note.id).pinMovement(this),
                 )
             }
         }
     }
 }
 
-private fun NoteUiState.sections(): Map<Int, List<Note>> {
+private fun Modifier.pinMovement(scope: LazyItemScope): Modifier = with(scope) {
+    animateItem(
+        fadeInSpec = null,
+        placementSpec = tween(PIN_DURATION_MS),
+        fadeOutSpec = null,
+    )
+}
+
+private fun NoteUiState.sections(
+    originalPin: OriginalPinState?,
+): Map<Int, List<Note>> {
     if (searching) return mapOf(R.string.results to notes)
-    val (pinned, recent) = notes.partition { it.pinned }
+    val (pinned, recent) = notes.partition {
+        if (it.id == originalPin?.id) originalPin.pinned else it.pinned
+    }
     return mapOf(
         R.string.pinned to pinned,
         R.string.recent to recent,
@@ -90,10 +113,10 @@ private fun NoteUiState.sections(): Map<Int, List<Note>> {
 }
 
 @Composable
-private fun SectionTitle(title: Int) {
+private fun SectionTitle(title: Int, modifier: Modifier = Modifier) {
     Text(
         stringResource(title),
-        modifier = Modifier.padding(top = 14.dp),
+        modifier = modifier.padding(top = 14.dp),
         style = MaterialTheme.typography.labelLarge,
     )
 }

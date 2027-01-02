@@ -25,6 +25,6 @@ Review the diff against the acceptance criteria. For user-visible changes, apply
 
 Use short, imperative commit subjects such as `Initialize Android project`. Recent merges on `main` include the PR number, as in `Initialize Android project (#1)`.
 
-The repository has no PR template. A useful PR description explains what changed and why, links related issues, and lists the checks you ran. Include screenshots for visible UI changes.
+The repository has no PR template. A useful PR description explains what changed and why, links related issues, and lists the checks you ran.
 
 After the PR merges, delete its working branch locally and remotely.
