@@ -8,6 +8,8 @@
 
 ### Changed
 
+- Expand the selected note card into the detail screen and collapse it back into the list when returning.
+
 - Revised the English wording in the sample notes.
 
 - Fade scrolling notes behind an opaque white search panel with a soft shadow, animated tag selection and a rounded search field with a focus outline.

@@ -95,6 +95,51 @@ class NoteScreenTest {
     }
 
     @Test
+    fun openingNoteExpandsFromTheSelectedCard() {
+        val notes = listOf(
+            Note(id = "first", title = "First note", tags = emptyList()),
+            Note(id = "second", title = "Second note", tags = emptyList()),
+        )
+        show(NoteViewModel(InMemoryNoteRepository(notes)))
+        val card = compose.onNodeWithText("Second note").assertIsDisplayed()
+        compose.mainClock.autoAdvance = false
+
+        card.performClick()
+        compose.mainClock.advanceTimeBy(64)
+
+        val back = compose.onNodeWithContentDescription("Back")
+        val pin = compose.onNodeWithContentDescription("Pin")
+        val enteringBack = back.getUnclippedBoundsInRoot()
+        val enteringPin = pin.getUnclippedBoundsInRoot()
+        compose.mainClock.autoAdvance = true
+        val settledBack = back.getUnclippedBoundsInRoot()
+        assertTrue(enteringBack.left > settledBack.left)
+        assertTrue(enteringBack.top > settledBack.top)
+        assertTrue(enteringPin.right < pin.getUnclippedBoundsInRoot().right)
+    }
+
+    @Test
+    fun returningFromDetailCollapsesTowardTheCard() {
+        val note = Note(id = "first", title = "First note", tags = emptyList())
+        show(NoteViewModel(InMemoryNoteRepository(listOf(note))))
+        val card = compose.onNodeWithText("First note")
+        card.performClick()
+        val back = compose.onNodeWithContentDescription("Back")
+        val open = back.getUnclippedBoundsInRoot()
+        compose.mainClock.autoAdvance = false
+
+        back.performClick()
+        compose.mainClock.advanceTimeBy(64)
+
+        val closing = back.getUnclippedBoundsInRoot()
+        assertTrue(closing.left > open.left)
+        assertTrue(closing.top > open.top)
+        compose.mainClock.autoAdvance = true
+        back.assertDoesNotExist()
+        card.assertIsDisplayed()
+    }
+
+    @Test
     fun tappingListChecklistOpensDetailWithoutToggling() {
         show(NoteViewModel(InMemoryNoteRepository()))
         compose.onNode(hasText("Shopping") and isSelectable())

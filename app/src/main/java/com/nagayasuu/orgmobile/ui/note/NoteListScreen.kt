@@ -30,6 +30,7 @@ internal fun NoteListScreen(
     actions: ListActions,
     back: () -> Unit,
     modifier: Modifier = Modifier,
+    cardBounds: @Composable (String) -> Modifier = { Modifier },
 ) {
     Scaffold(
         modifier.imePadding(),
@@ -43,7 +44,7 @@ internal fun NoteListScreen(
             NoteEmptyState(state.library.isEmpty(), content)
         } else {
             val content = Modifier.padding(horizontal = 8.dp)
-            NoteList(state, scroll, actions, padding, content)
+            NoteList(state, scroll, actions, padding, cardBounds, content)
         }
     }
 }
@@ -54,6 +55,7 @@ private fun NoteList(
     scroll: LazyListState,
     actions: ListActions,
     padding: PaddingValues,
+    cardBounds: @Composable (String) -> Modifier,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -71,6 +73,7 @@ private fun NoteList(
                     note, state.query,
                     onOpen = { actions.open(note.id) },
                     onPin = { actions.togglePin(note.id) },
+                    modifier = cardBounds(note.id),
                 )
             }
         }
