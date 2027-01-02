@@ -7,7 +7,9 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.RemeasureToBounds
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -17,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalFocusManager
@@ -48,6 +51,8 @@ fun NoteScreen(model: NoteViewModel, modifier: Modifier = Modifier) {
     NoteDestination(state, scroll, model, ::back, modifier)
 }
 
+internal data class OriginalPinState(val id: String, val pinned: Boolean)
+
 @Composable
 private fun NoteDestination(
     state: NoteUiState,
@@ -56,12 +61,14 @@ private fun NoteDestination(
     back: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    NoteTransition(state.detail, modifier) { detail, cardBounds ->
+    NoteTransition(state, modifier) { detail, originalPin, cardBounds ->
         val onBack = { if (detail?.id == state.detail?.id) back() }
         if (detail == null) {
             NoteListScreen(
                 state, scroll, model.listActions(), onBack,
                 cardBounds = cardBounds,
+                // Keep the original section until the card has collapsed.
+                originalPin = originalPin,
             )
         } else {
             NoteDetailScreen(
@@ -76,27 +83,44 @@ private fun NoteDestination(
 }
 
 @Composable
+private fun rememberNoteNavigation(
+    detail: Note?,
+): Transition<OriginalPinState?> {
+    // Changes inside the detail screen must preserve its starting section.
+    val selected = remember(detail?.id) {
+        detail?.let { OriginalPinState(it.id, it.pinned) }
+    }
+    return updateTransition(selected, label = "Note navigation")
+}
+
+@Composable
 private fun NoteTransition(
-    selected: Note?,
+    state: NoteUiState,
     modifier: Modifier = Modifier,
-    content: @Composable (Note?, @Composable (String) -> Modifier) -> Unit,
+    content: @Composable (
+        Note?,
+        OriginalPinState?,
+        @Composable (String) -> Modifier,
+    ) -> Unit,
 ) {
+    val navigation = rememberNoteNavigation(state.detail)
     SharedTransitionLayout(
         modifier.clipToBounds().background(MaterialTheme.colorScheme.surface),
     ) {
-        AnimatedContent(
-            targetState = selected,
+        navigation.AnimatedContent(
             transitionSpec = {
                 if (targetState != null) DetailFadeIn togetherWith ListFadeOut
                 else fadeIn(CloseFade) togetherWith fadeOut(CloseFade)
             },
             contentKey = { it?.id },
-            label = "Note navigation",
-        ) { detail ->
-            content(detail) { id ->
+        ) { destination ->
+            val detail = destination?.let { pin ->
+                state.library.find { it.id == pin.id }
+            }
+            content(detail, navigation.currentState) { id ->
                 Modifier.noteCardBounds(
                     id, this@SharedTransitionLayout, this@AnimatedContent,
-                    opening = selected != null,
+                    opening = navigation.targetState != null,
                 )
             }
         }

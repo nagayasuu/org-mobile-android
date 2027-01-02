@@ -35,6 +35,7 @@ internal fun NoteListScreen(
     back: () -> Unit,
     modifier: Modifier = Modifier,
     cardBounds: @Composable (String) -> Modifier = { Modifier },
+    originalPin: OriginalPinState? = null,
 ) {
     Scaffold(
         modifier.imePadding(),
@@ -48,7 +49,10 @@ internal fun NoteListScreen(
             NoteEmptyState(state.library.isEmpty(), content)
         } else {
             val content = Modifier.padding(horizontal = 8.dp)
-            NoteList(state, scroll, actions, padding, cardBounds, content)
+            NoteList(
+                state, scroll, actions, padding, cardBounds,
+                content, originalPin,
+            )
         }
     }
 }
@@ -61,6 +65,7 @@ private fun NoteList(
     padding: PaddingValues,
     cardBounds: @Composable (String) -> Modifier,
     modifier: Modifier = Modifier,
+    originalPin: OriginalPinState? = null,
 ) {
     LazyColumn(
         modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
@@ -70,7 +75,7 @@ private fun NoteList(
         state = scroll,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        state.sections().forEach { (title, notes) ->
+        state.sections(originalPin).forEach { (title, notes) ->
             item(key = title) {
                 SectionTitle(title, Modifier.pinMovement(this))
             }
@@ -94,9 +99,13 @@ private fun Modifier.pinMovement(scope: LazyItemScope): Modifier = with(scope) {
     )
 }
 
-private fun NoteUiState.sections(): Map<Int, List<Note>> {
+private fun NoteUiState.sections(
+    originalPin: OriginalPinState?,
+): Map<Int, List<Note>> {
     if (searching) return mapOf(R.string.results to notes)
-    val (pinned, recent) = notes.partition { it.pinned }
+    val (pinned, recent) = notes.partition {
+        if (it.id == originalPin?.id) originalPin.pinned else it.pinned
+    }
     return mapOf(
         R.string.pinned to pinned,
         R.string.recent to recent,

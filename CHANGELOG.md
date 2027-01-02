@@ -8,6 +8,8 @@
 
 ### Changed
 
+- After pinning or unpinning a note in detail, the card returns to its original position before moving to its new section.
+
 - Animate notes moving into the pinned section and back to their original positions when unpinned.
 
 - Rounded the pin icons on note cards and in note details.
