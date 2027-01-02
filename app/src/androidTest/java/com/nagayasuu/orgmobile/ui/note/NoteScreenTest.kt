@@ -11,6 +11,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -151,11 +152,13 @@ class NoteScreenTest {
         compose.mainClock.autoAdvance = false
 
         back.performClick()
-        compose.mainClock.advanceTimeBy(64)
 
-        val closing = back.getUnclippedBoundsInRoot()
-        assertTrue(closing.left > open.left)
-        assertTrue(closing.top > open.top)
+        // Small offsets can round to the same pixel in the first frames.
+        compose.mainClock.advanceTimeUntil(timeoutMillis = 500) {
+            if (!back.isDisplayed()) return@advanceTimeUntil false
+            val closing = back.getUnclippedBoundsInRoot()
+            closing.left > open.left && closing.top > open.top
+        }
         compose.mainClock.autoAdvance = true
         back.assertDoesNotExist()
         card.assertIsDisplayed()
