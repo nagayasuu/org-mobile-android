@@ -8,7 +8,7 @@
 
 ### Changed
 
-- Expand the selected note card into the detail screen and collapse it back into the list when returning.
+- Expand the selected note over 300 ms with a gentle start, faster middle and smooth stop. Fade the list out early to reduce overlap with the incoming detail text. Collapse the card back into the list when returning.
 
 - Revised the English wording in the sample notes.
 

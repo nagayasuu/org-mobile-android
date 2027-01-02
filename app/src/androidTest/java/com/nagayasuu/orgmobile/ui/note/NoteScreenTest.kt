@@ -124,21 +124,52 @@ class NoteScreenTest {
             Note(id = "second", title = "Second note", tags = emptyList()),
         )
         show(NoteViewModel(InMemoryNoteRepository(notes)))
-        val card = compose.onNodeWithText("Second note").assertIsDisplayed()
         compose.mainClock.autoAdvance = false
 
-        card.performClick()
+        compose.onNodeWithText("Second note").assertIsDisplayed().performClick()
         compose.mainClock.advanceTimeBy(64)
 
         val back = compose.onNodeWithContentDescription("Back")
         val pin = compose.onNodeWithContentDescription("Pin")
         val enteringBack = back.getUnclippedBoundsInRoot()
         val enteringPin = pin.getUnclippedBoundsInRoot()
+        val listNote = compose.onNodeWithText("First note")
+        // Check before 300 ms, then allow startup frames for the list to exit.
+        compose.mainClock.advanceTimeBy(224)
+        listNote.assertExists()
+        compose.mainClock.advanceTimeBy(48)
+        listNote.assertDoesNotExist()
         compose.mainClock.autoAdvance = true
         val settledBack = back.getUnclippedBoundsInRoot()
         assertTrue(enteringBack.left > settledBack.left)
         assertTrue(enteringBack.top > settledBack.top)
         assertTrue(enteringPin.right < pin.getUnclippedBoundsInRoot().right)
+    }
+
+    @Test
+    fun openingLastNoteMovesFastestInTheMiddle() {
+        show(NoteViewModel(InMemoryNoteRepository()))
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(9)
+        val card = compose.onNodeWithText("Coffee Bean Notes")
+        compose.mainClock.autoAdvance = false
+
+        card.performClick()
+        val back = compose.onNodeWithContentDescription("Back")
+        val (start, early, middle, late) = List(4) {
+            compose.mainClock.advanceTimeBy(64)
+            back.getUnclippedBoundsInRoot().top
+        }
+        compose.mainClock.autoAdvance = true
+
+        val middleDistance = early - middle
+        assertTrue(
+            "The card should accelerate",
+            middleDistance > (start - early) * 1.5f,
+        )
+        assertTrue(
+            "The card should slow down",
+            middleDistance > (middle - late) * 2,
+        )
     }
 
     @Test
