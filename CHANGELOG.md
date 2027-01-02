@@ -8,6 +8,8 @@
 
 ### Changed
 
+- Rounded the pin icons on note cards and in note details.
+
 - Expand the selected note over 300 ms with a gentle start, faster middle and smooth stop. Fade the list out early to reduce overlap with the incoming detail text. Collapse the card back into the list when returning.
 
 - Revised the English wording in the sample notes.
