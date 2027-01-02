@@ -1,9 +1,12 @@
 package com.nagayasuu.orgmobile.ui.note
 
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -79,6 +82,25 @@ class NoteScreenTest {
         compose.onNodeWithText("Search notes…").assertHeightIsEqualTo(48.dp)
             .performTextInput("cafe")
         compose.onNodeWithText("cafe").assertHeightIsEqualTo(48.dp)
+    }
+
+    @Test
+    fun tagSelectionColorChangesImmediately() {
+        show(NoteViewModel(InMemoryNoteRepository()))
+        val tag = compose.onNode(hasText("Shopping") and isSelectable())
+        val unselected = tag.captureToImage().toPixelMap()
+        val x = unselected.width / 16
+        val y = unselected.height / 2
+        compose.mainClock.autoAdvance = false
+
+        tag.performClick()
+        compose.mainClock.advanceTimeByFrame()
+        val selectedColor = tag.captureToImage().toPixelMap()[x, y]
+        compose.mainClock.autoAdvance = true
+
+        tag.assertIsSelected()
+        assertTrue(selectedColor != unselected[x, y])
+        assertEquals(tag.captureToImage().toPixelMap()[x, y], selectedColor)
     }
 
     @Test

@@ -1,7 +1,5 @@
 package com.nagayasuu.orgmobile.ui.note.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,7 +52,6 @@ import com.nagayasuu.orgmobile.R
 
 private const val FADE_MIDPOINT_ALPHA = 0.9f
 private const val SHADOW_ALPHA = 0.2f
-private const val STATE_CHANGE_MS = 120
 
 @Composable
 fun NoteSearchBar(
@@ -126,6 +123,8 @@ private fun TagFilter(
             Box(
                 Modifier.heightIn(min = 48.dp).selectable(
                     selected = selected,
+                    interactionSource = null,
+                    indication = null,
                     onClick = { onSelect(item) },
                 ),
                 contentAlignment = Alignment.Center,
@@ -139,16 +138,9 @@ private fun TagFilter(
 @Composable
 private fun TagLabel(label: String, selected: Boolean) {
     val colors = MaterialTheme.colorScheme
-    val background by animateColorAsState(
-        colors.primary.copy(alpha = if (selected) 1f else 0f),
-        tween(STATE_CHANGE_MS),
-    )
-    val foreground by animateColorAsState(
-        if (selected) colors.onPrimary else colors.onSurfaceVariant,
-        tween(STATE_CHANGE_MS),
-    )
+    val foreground = if (selected) colors.onPrimary else colors.onSurfaceVariant
     Surface(
-        color = background,
+        color = if (selected) colors.primary else Color.Transparent,
         contentColor = foreground,
         shape = CircleShape,
     ) {

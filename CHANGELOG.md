@@ -12,7 +12,9 @@
 
 - Revised the English wording in the sample notes.
 
-- Fade scrolling notes behind an opaque white search panel with a soft shadow, animated tag selection and a rounded search field with a focus outline.
+- Fade scrolling notes behind an opaque white search panel with a soft shadow and a rounded search field with a focus outline.
+
+- Apply tag filters immediately without a ripple or color animation.
 
 - Changed the Android version name from `1.0` to `0.1.0` to indicate initial development.
 
