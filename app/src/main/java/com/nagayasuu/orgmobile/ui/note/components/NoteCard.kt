@@ -28,7 +28,6 @@ fun NoteCard(
     query: String,
     onOpen: () -> Unit,
     onPin: () -> Unit,
-    onToggle: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -40,7 +39,7 @@ fun NoteCard(
         Column(Modifier.padding(20.dp), Arrangement.spacedBy(10.dp)) {
             CardTitle(note, query, onPin)
             if (note.paragraphs.isEmpty()) {
-                NoteChecklist(note.items, onToggle, query = query)
+                NoteChecklist(note.items, query = query)
             } else {
                 Text(
                     highlighted(note.paragraphs.first(), query),

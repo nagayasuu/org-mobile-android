@@ -70,7 +70,6 @@ private fun NoteList(
                 NoteCard(
                     note, state.query,
                     onOpen = { actions.open(note.id) },
-                    onToggle = { actions.toggleItem(note.id, it) },
                     onPin = { actions.togglePin(note.id) },
                 )
             }
@@ -100,7 +99,6 @@ internal class ListActions(
     val search: (String) -> Unit,
     val selectTag: (String?) -> Unit,
     val open: (String) -> Unit,
-    val toggleItem: (String, String) -> Unit,
     val togglePin: (String) -> Unit,
 )
 

@@ -20,6 +20,8 @@
 
 - Slightly reduced the corner radius of cards in the note list.
 
+- Made checkboxes smaller. Tapping a checklist item in the note list opens the note, where its checked state can be changed.
+
 ### Fixed
 
 - Fixed the no-results icon by using a plain magnifying glass.

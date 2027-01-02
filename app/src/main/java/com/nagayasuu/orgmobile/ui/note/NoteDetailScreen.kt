@@ -66,7 +66,9 @@ private fun NoteBody(
         NoteTags(note.tags)
         note.paragraphs.forEach { Text(it) }
         note.checklistTitle?.let { Heading(it) }
-        if (note.items.isNotEmpty()) NoteChecklist(note.items, onToggle)
+        if (note.items.isNotEmpty()) {
+            NoteChecklist(note.items, onToggle = onToggle)
+        }
         note.bullets?.let { bullets ->
             Heading(bullets.heading)
             Column {

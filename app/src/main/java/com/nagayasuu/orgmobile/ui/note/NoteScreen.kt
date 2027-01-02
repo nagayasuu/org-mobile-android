@@ -44,6 +44,5 @@ private fun NoteViewModel.listActions() = ListActions(
     search = ::search,
     selectTag = ::selectTag,
     open = ::open,
-    toggleItem = ::toggleItem,
     togglePin = ::togglePin,
 )

@@ -2,7 +2,9 @@ package com.nagayasuu.orgmobile.ui.note
 
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.nagayasuu.orgmobile.data.note.InMemoryNoteRepository
 import com.nagayasuu.orgmobile.data.note.Note
@@ -92,15 +95,26 @@ class NoteScreenTest {
     }
 
     @Test
-    fun checkItemAndUnpinFromList() {
+    fun tappingListChecklistOpensDetailWithoutToggling() {
         show(NoteViewModel(InMemoryNoteRepository()))
         compose.onNode(hasText("Shopping") and isSelectable())
             .performClick()
+
+        compose.onNodeWithText("Low-fat milk", useUnmergedTree = true)
+            .performScrollTo().performTouchInput { click() }
+
+        compose.onNodeWithContentDescription("Back").assertIsDisplayed()
         val milk = compose.onNodeWithText("Low-fat milk")
-        milk.performScrollTo().performClick().assertIsOn()
+        milk.assertIsOff().performClick().assertIsOn()
+    }
+
+    @Test
+    fun unpinFromList() {
+        show(NoteViewModel(InMemoryNoteRepository()))
+        compose.onNode(hasText("Shopping") and isSelectable())
+            .performClick()
         compose.onNodeWithText("Grocery Run", useUnmergedTree = true)
             .performClick()
-        milk.assertIsOn()
         compose.onNodeWithContentDescription("Pin").performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithContentDescription("Unpin").performClick()

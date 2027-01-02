@@ -29,7 +29,7 @@ private fun ListPreview(state: NoteUiState) {
     OrgMobileTheme {
         NoteListScreen(
             state, rememberLazyListState(),
-            ListActions({}, {}, {}, { _, _ -> }, {}), {},
+            ListActions({}, {}, {}, {}), {},
         )
     }
 }
