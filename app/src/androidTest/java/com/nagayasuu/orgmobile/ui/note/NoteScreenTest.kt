@@ -210,6 +210,33 @@ class NoteScreenTest {
     }
 
     @Test
+    fun unpinningAnimatesNoteBackToItsOriginalPosition() {
+        val notes = listOf(
+            Note(id = "first", title = "First note", tags = emptyList()),
+            Note(
+                id = "second",
+                title = "Second note",
+                tags = emptyList(),
+                pinned = true,
+            ),
+        )
+        show(NoteViewModel(InMemoryNoteRepository(notes)))
+        val card = compose.onNodeWithText("Second note")
+        val start = card.getUnclippedBoundsInRoot().top
+        compose.mainClock.autoAdvance = false
+
+        compose.onNodeWithContentDescription("Unpin").performClick()
+        compose.mainClock.advanceTimeBy(128)
+        val moving = card.getUnclippedBoundsInRoot().top
+        compose.mainClock.autoAdvance = true
+
+        val end = card.getUnclippedBoundsInRoot().top
+        assertTrue(start < moving && moving < end)
+        val first = compose.onNodeWithText("First note")
+        assertTrue(first.getUnclippedBoundsInRoot().top < end)
+    }
+
+    @Test
     fun unpinFromList() {
         show(NoteViewModel(InMemoryNoteRepository()))
         compose.onNode(hasText("Shopping") and isSelectable())

@@ -1,5 +1,6 @@
 package com.nagayasuu.orgmobile.ui.note
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +24,8 @@ import com.nagayasuu.orgmobile.ui.note.components.BackButton
 import com.nagayasuu.orgmobile.ui.note.components.NoteCard
 import com.nagayasuu.orgmobile.ui.note.components.NoteEmptyState
 import com.nagayasuu.orgmobile.ui.note.components.NoteSearchBar
+
+private const val PIN_DURATION_MS = 300
 
 @Composable
 internal fun NoteListScreen(
@@ -67,17 +71,27 @@ private fun NoteList(
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         state.sections().forEach { (title, notes) ->
-            item(key = title) { SectionTitle(title) }
+            item(key = title) {
+                SectionTitle(title, Modifier.pinMovement(this))
+            }
             items(notes, key = { it.id }) { note ->
                 NoteCard(
                     note, state.query,
                     onOpen = { actions.open(note.id) },
                     onPin = { actions.togglePin(note.id) },
-                    modifier = cardBounds(note.id),
+                    modifier = cardBounds(note.id).pinMovement(this),
                 )
             }
         }
     }
+}
+
+private fun Modifier.pinMovement(scope: LazyItemScope): Modifier = with(scope) {
+    animateItem(
+        fadeInSpec = null,
+        placementSpec = tween(PIN_DURATION_MS),
+        fadeOutSpec = null,
+    )
 }
 
 private fun NoteUiState.sections(): Map<Int, List<Note>> {
@@ -90,10 +104,10 @@ private fun NoteUiState.sections(): Map<Int, List<Note>> {
 }
 
 @Composable
-private fun SectionTitle(title: Int) {
+private fun SectionTitle(title: Int, modifier: Modifier = Modifier) {
     Text(
         stringResource(title),
-        modifier = Modifier.padding(top = 14.dp),
+        modifier = modifier.padding(top = 14.dp),
         style = MaterialTheme.typography.labelLarge,
     )
 }
