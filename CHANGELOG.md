@@ -16,6 +16,10 @@
 
 - Removed the pin icon beside the Pinned heading in the note list.
 
+- Reduced the spacing between cards and the side margins in the note list.
+
+- Slightly reduced the corner radius of cards in the note list.
+
 ### Fixed
 
 - Fixed the no-results icon by using a plain magnifying glass.

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -26,6 +27,26 @@ import org.junit.Test
 class NoteScreenTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun noteCardsHaveCompactSpacing() {
+        val notes = listOf(
+            Note(id = "first", title = "First note", tags = emptyList()),
+            Note(id = "second", title = "Second note", tags = emptyList()),
+        )
+
+        show(NoteViewModel(InMemoryNoteRepository(notes)))
+
+        val first = compose.onNodeWithText("First note")
+            .getUnclippedBoundsInRoot()
+        val second = compose.onNodeWithText("Second note")
+            .getUnclippedBoundsInRoot()
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val gap = second.top - first.bottom
+        assertEquals(6f, gap.value, 0.5f)
+        assertEquals(8f, (first.left - screen.left).value, 0.5f)
+        assertEquals(8f, (screen.right - first.right).value, 0.5f)
+    }
 
     @Test
     fun pinnedHeadingAlignsWithRecentHeading() {

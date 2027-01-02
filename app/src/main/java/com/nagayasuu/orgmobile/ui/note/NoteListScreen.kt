@@ -38,10 +38,11 @@ internal fun NoteListScreen(
         },
         bottomBar = { SearchPanel(state, actions) },
     ) { padding ->
-        val content = Modifier.padding(horizontal = 14.dp)
         if (state.notes.isEmpty()) {
-            NoteEmptyState(state.library.isEmpty(), content.padding(padding))
+            val content = Modifier.padding(horizontal = 14.dp).padding(padding)
+            NoteEmptyState(state.library.isEmpty(), content)
         } else {
+            val content = Modifier.padding(horizontal = 8.dp)
             NoteList(state, scroll, actions, padding, content)
         }
     }
@@ -61,7 +62,7 @@ private fun NoteList(
             bottom = padding.calculateBottomPadding(),
         ),
         state = scroll,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         state.sections().forEach { (title, notes) ->
             item(key = title) { SectionTitle(title) }
