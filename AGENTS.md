@@ -25,6 +25,10 @@ Install Android SDK Platform 37.1. The Gradle daemon requests JDK 25. Set the SD
 
 Add the SDK's `platform-tools` directory to `PATH` before using `adb`. Launch the installed app with `adb shell am start -n com.nagayasuu.orgmobile/.MainActivity`.
 
+### Emulator graphics in Codex
+
+When Codex starts an AVD, use the SDK emulator with `-gpu host`, including for headless runs with `-no-window`. If the sandbox hides the host GPU devices, request approval to run the launch command outside the sandbox with `sandbox_permissions: "require_escalated"`. Check the startup log for the actual hardware renderer in `Graphics Adapter` or `Selecting Vulkan device`. If hardware rendering fails, report the failure before retrying with software rendering.
+
 ### Required checks
 
 Before completing implementation, run both detekt commands above, Android Lint, and all relevant tests. Resolve findings. List any checks you could not run and explain why.
