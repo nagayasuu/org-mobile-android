@@ -13,3 +13,7 @@
 - Fade scrolling notes behind an opaque white search panel with a soft shadow, animated tag selection and a rounded search field with a focus outline.
 
 - Changed the Android version name from `1.0` to `0.1.0` to indicate initial development.
+
+### Fixed
+
+- Fixed the no-results icon by using a plain magnifying glass.

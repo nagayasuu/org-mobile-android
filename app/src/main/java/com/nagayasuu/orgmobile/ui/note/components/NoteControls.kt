@@ -40,7 +40,7 @@ fun PinButton(
 
 @Composable
 fun NoteEmptyState(empty: Boolean, modifier: Modifier = Modifier) {
-    val icon = if (empty) R.drawable.ic_notes else R.drawable.ic_no_results
+    val icon = if (empty) R.drawable.ic_notes else R.drawable.ic_search
     val label = if (empty) R.string.empty else R.string.no_results
     Column(
         modifier.fillMaxSize(),
