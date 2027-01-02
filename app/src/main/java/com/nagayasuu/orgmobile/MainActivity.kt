@@ -2,46 +2,23 @@ package com.nagayasuu.orgmobile
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.ViewModelProvider
+import com.nagayasuu.orgmobile.di.AppContainer
+import com.nagayasuu.orgmobile.ui.note.NoteScreen
+import com.nagayasuu.orgmobile.ui.note.NoteViewModel
 import com.nagayasuu.orgmobile.ui.theme.OrgMobileTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val bars = SystemBarStyle.light(0, 0)
+        enableEdgeToEdge(bars, bars)
+        val provider = ViewModelProvider(this, AppContainer.factory)
         setContent {
-            OrgMobileTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
-            }
+            OrgMobileTheme { NoteScreen(provider[NoteViewModel::class.java]) }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    OrgMobileTheme {
-        Greeting("Android")
     }
 }

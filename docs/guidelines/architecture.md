@@ -249,6 +249,8 @@ Each row lists the caller's allowed direct dependencies. **Root** means `com.nag
 
 The test imports the debug artifact containing `MainActivity` and excludes JVM tests and fixtures. It checks for `MainActivity` so an empty import fails. Each full package name, including the root, forms one node. Bytecode dependencies between packages form directed edges.
 
+Generated Android resource IDs (`R` and its nested classes) form a separate slice. All packages can reference these IDs without depending on the root activity.
+
 The root uses `ui.theme`. A reference from the theme to `MainActivity` would close a cycle. Pass the theme the values it needs instead. Longer cycles such as `data → sync → org → data` also fail.
 
 Resolve cycles by moving shared responsibilities or extracting a contract.

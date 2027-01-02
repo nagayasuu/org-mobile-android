@@ -19,6 +19,8 @@ Do not skip tests or weaken assertions to make a build pass. When a requirement 
 - **JVM** — Use JUnit 4 in `app/src/test/java/`. Run `./gradlew :app:testDebugUnitTest`.
 - **Device or emulator** — Use AndroidJUnit4 in `app/src/androidTest/java/`. Add Compose UI testing or Espresso as needed. Run `./gradlew :app:connectedDebugAndroidTest`.
 
+On a development machine with a compatible GPU, select **Hardware** for the AVD's graphics acceleration in Device Manager, or start it with `emulator -avd <name> -gpu host`. Check the emulator startup log for the host graphics adapter. Use `-gpu software` if hardware rendering causes display or startup problems.
+
 Mirror production packages. End test class names with `Test`. Describe behavior in method names such as `addition_isCorrect`.
 
 | Subject | Test environment | What to assert |

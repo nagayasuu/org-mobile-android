@@ -1,3 +1,14 @@
 <resources>
     <string name="app_name">Org Mobile</string>
+    <string name="pinned">Pinned</string>
+    <string name="recent">Recent Notes</string>
+    <string name="pin">Pin</string>
+    <string name="unpin">Unpin</string>
+    <string name="back">Back</string>
+    <string name="all">All</string>
+    <string name="results">Search Results</string>
+    <string name="empty">No notes yet</string>
+    <string name="no_results">No matching notes found</string>
+    <string name="search">Search notes…</string>
+    <string name="clear">Clear search</string>
 </resources>
