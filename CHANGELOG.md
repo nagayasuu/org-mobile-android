@@ -14,6 +14,8 @@
 
 - Changed the Android version name from `1.0` to `0.1.0` to indicate initial development.
 
+- Removed the pin icon beside the Pinned heading in the note list.
+
 ### Fixed
 
 - Fixed the no-results icon by using a plain magnifying glass.

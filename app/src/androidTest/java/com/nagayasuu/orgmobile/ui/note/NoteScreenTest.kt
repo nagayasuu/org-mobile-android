@@ -16,7 +16,9 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import com.nagayasuu.orgmobile.data.note.InMemoryNoteRepository
+import com.nagayasuu.orgmobile.data.note.Note
 import com.nagayasuu.orgmobile.ui.theme.OrgMobileTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -24,6 +26,26 @@ import org.junit.Test
 class NoteScreenTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun pinnedHeadingAlignsWithRecentHeading() {
+        val notes = listOf(
+            Note(
+                id = "pinned",
+                title = "First note",
+                tags = emptyList(),
+                pinned = true,
+            ),
+            Note(id = "recent", title = "Second note", tags = emptyList()),
+        )
+
+        show(NoteViewModel(InMemoryNoteRepository(notes)))
+
+        val pinned = compose.onNodeWithText("Pinned").getUnclippedBoundsInRoot()
+        val recent = compose.onNodeWithText("Recent Notes")
+            .getUnclippedBoundsInRoot()
+        assertEquals(recent.left, pinned.left)
+    }
 
     @Test
     fun searchPanelKeepsItsHeightWhenClearAppears() {
