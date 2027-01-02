@@ -2,8 +2,11 @@ package com.nagayasuu.orgmobile.ui.note
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.SharedTransitionScope.ResizeMode.Companion.RemeasureToBounds
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,7 +23,17 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nagayasuu.orgmobile.data.note.Note
 
-private const val NOTE_TRANSITION_MS = 300
+private const val OPEN_DURATION_MS = 300
+private const val CLOSE_DURATION_MS = 300
+private const val LIST_FADE_OUT_MS = 120
+private const val DETAIL_FADE_DELAY_MS = 60
+private const val DETAIL_FADE_IN_MS = 180
+private val OpenEasing = CubicBezierEasing(a = 0.48f, b = 0f, c = 0.28f, d = 1f)
+private val DetailFadeIn = fadeIn(
+    tween(DETAIL_FADE_IN_MS, delayMillis = DETAIL_FADE_DELAY_MS),
+)
+private val ListFadeOut = fadeOut(tween(LIST_FADE_OUT_MS))
+private val CloseFade = tween<Float>(CLOSE_DURATION_MS)
 
 @Composable
 fun NoteScreen(model: NoteViewModel, modifier: Modifier = Modifier) {
@@ -74,22 +87,43 @@ private fun NoteTransition(
         AnimatedContent(
             targetState = selected,
             transitionSpec = {
-                fadeIn(tween(NOTE_TRANSITION_MS)) togetherWith
-                    fadeOut(tween(NOTE_TRANSITION_MS))
+                if (targetState != null) DetailFadeIn togetherWith ListFadeOut
+                else fadeIn(CloseFade) togetherWith fadeOut(CloseFade)
             },
             contentKey = { it?.id },
             label = "Note navigation",
         ) { detail ->
             content(detail) { id ->
-                Modifier.sharedBounds(
-                    sharedContentState = rememberSharedContentState(id),
-                    animatedVisibilityScope = this@AnimatedContent,
-                    boundsTransform = { _, _ -> tween(NOTE_TRANSITION_MS) },
-                    resizeMode = RemeasureToBounds,
+                Modifier.noteCardBounds(
+                    id, this@SharedTransitionLayout, this@AnimatedContent,
+                    opening = selected != null,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun Modifier.noteCardBounds(
+    id: String,
+    sharedScope: SharedTransitionScope,
+    visibilityScope: AnimatedVisibilityScope,
+    opening: Boolean,
+): Modifier = with(sharedScope) {
+    this@noteCardBounds.sharedBounds(
+        sharedContentState = rememberSharedContentState(id),
+        animatedVisibilityScope = visibilityScope,
+        enter = if (opening) DetailFadeIn else fadeIn(),
+        exit = if (opening) ListFadeOut else fadeOut(),
+        boundsTransform = { _, _ ->
+            if (opening) {
+                tween(OPEN_DURATION_MS, easing = OpenEasing)
+            } else {
+                tween(CLOSE_DURATION_MS)
+            }
+        },
+        resizeMode = RemeasureToBounds,
+    )
 }
 
 @Composable
